@@ -1,0 +1,32 @@
+# FurGood AI — PetFinder.my AI Fur Good
+
+![FurGood AI Banner](writeup/furgood_hero.jpg)
+
+**FurGood AI** is an edge-native, zero-inference-cost multimodal animal welfare & fundraising studio built for Malaysian shelters and everyday solo rescuers (`PetFinder.my - AI Fur Good`).
+
+## Architecture Highlights
+
+1. **Client-Side Multi-Task Vision ONNX (`<10 MB` FP16W MobileNetV3-Large):**
+   - Knowledge-distilled on Kaggle Dual Tesla T4 GPUs from 5-fold `ConvNeXt-Tiny` + `Swin-Tiny` ensembles across `9,912` Pawpularity images (grouped by 64-bit dHash duplicate clusters) + `14,600+` PetFinder cover photos for species classification (`Dog vs Cat`).
+   - Runs 100% inside the browser via `onnxruntime-web` WASM SIMD at `$0.00 / 1,000 MAU` server GPU cost.
+2. **Browser-Native Multimodal LightGBM & Calibration:**
+   - Pure JavaScript exact decision-tree evaluator running in browser over tabular metadata, EN/BM/CJK text features, Canvas-10 photo quality signals, live ONNX Pawpularity/12 visual flags, and 16 visual PCA components.
+   - Validated via strict zero-overlap `RescuerID`-grouped 5-fold CV (`5,595` train rescuers / `1,518` test rescuers) with monotone Platt + Isotonic calibration and verified `< 1e-6` Python-vs-JS prediction parity.
+3. **Community Engagement & Drop-In PetFinder.my Integration:**
+   - **Pet Studio & Shelter Twins:** Guarded HTML5 Canvas photo enhancement, privacy-preserving 180-cluster cosine Twin Matcher, and optional **Supporter Pass** (`Multi-Photo A/B Ranker` + Collector Card PNG).
+   - **Daily Rescue Duel:** Gamified 5-round daily challenge with streak sharing and **Layer-4 BotGuard** sponsor pool verification.
+   - **15-Second Solo-Rescuer Triage & `/widget.js`:** Zero-CRM workflow with age-stratified confounding warnings, 1080×1350 WhatsApp/IG Rescue Poster generator, State-Equity Knapsack allocator, and `<10 KB` Shadow-DOM embed script.
+4. **4-Layer Anti-Abuse Defense:**
+   - Client Entropy/Laplacian blank-blur rejection, 64-bit dHash duplicate clustering, 64-D Pet Manifold OOD cosine gate, and Layer-4 Behavioral/Bipartite Graph BotGuard tested against headless click-farms, stealth timing-mimic Sybils, and viral human surges.
+
+## Local Development
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+## Model Training & Reproducibility
+
+See [`notebooks/furgood_kaggle_train.py`](notebooks/furgood_kaggle_train.py) for the full Dual-T4 GPU training & export pipeline and [`notebooks/furgood_public_showcase.ipynb`](notebooks/furgood_public_showcase.ipynb) for the reproducible standalone verification notebook (`<15s` CPU FAQ #772118 retrain test).

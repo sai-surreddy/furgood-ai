@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #fffbf4;
+    color: #0f2f28;
+  }
+}
+
+.fg-card {
+  background: #ffffff;
+  border: 1px solid #e6dfd2;
+  border-radius: 1rem;
+  box-shadow: 0 2px 10px rgba(15, 47, 40, 0.04);
+}
+
+.fg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}

@@ -1,0 +1,393 @@
+{
+  "generatedAt": "2026-12-24T19:23:42Z",
+  "hardware": "Kaggle Tesla T4 (x2)",
+  "runtimeSec": 3329.6,
+  "dataSummary": {
+    "adoptionTrainRows": 14993,
+    "adoptionTestRows": 3972,
+    "trainRescuers": 5595,
+    "testRescuers": 1518,
+    "trainTestRescuerOverlap": 0,
+    "pawpularityPhotos": 9912,
+    "pawpularityDupClustersGrouped": 33,
+    "soloRescuerPct": 50.8,
+    "singlePetRescuerPct": 25.2
+  },
+  "visionBenchmarks": {
+    "convnextTiny5F": {
+      "rmse": 18.5636,
+      "spearman": 0.3826,
+      "flagsAuc": 0.7311
+    },
+    "swinTiny5F": {
+      "rmse": 18.5252,
+      "spearman": 0.4037,
+      "flagsAuc": 0.7487
+    },
+    "teacherEnsemble5F": {
+      "rmse": 18.2024,
+      "spearman": 0.4227
+    },
+    "distilledMobileNetV3Large": {
+      "rmse": 18.8097,
+      "spearman": 0.352,
+      "flagsAuc": 0.7396
+    },
+    "onnxStudentExport": {
+      "backbone": "mobilenetv3_large_100 (Apache 2.0, Knowledge-Distilled)",
+      "fp32_size_mb": 16.4,
+      "fp16w_size_mb": 8.24,
+      "holdout_fold4_species_acc": 0.9826,
+      "holdout_fold4_species_auc": 0.9986,
+      "ort_cpu_ms_per_image": 6.11,
+      "ort_vs_pytorch_max_abs_diff": 0.05756
+    }
+  },
+  "adoptionAblationLadder": [
+    {
+      "rung": "1. Naive Random SKF (Leaky Reference Trap)",
+      "deployment": "Invalid (Leakage)",
+      "oofAuc": 0.77871,
+      "ece10": null,
+      "brier": null
+    },
+    {
+      "rung": "2. Embed Pill Logistic (7 features)",
+      "deployment": "widget.js <10KB",
+      "oofAuc": 0.6801,
+      "ece10": null,
+      "brier": null
+    },
+    {
+      "rung": "3. Zero-History Tabular + EN/BM/CJK LightGBM",
+      "deployment": "Browser Tabular",
+      "oofAuc": 0.7502,
+      "ece10": null,
+      "brier": null
+    },
+    {
+      "rung": "4. Browser Multimodal (ONNX + 16-d Visual PCs + LightGBM)",
+      "deployment": "Deployed $0/mo WASM+JS",
+      "oofAuc": 0.7684,
+      "ece10": 0.00766,
+      "brier": 0.16386
+    },
+    {
+      "rung": "5. Server Full Stack (ConvNeXt/Swin + GCP JSON + CatBoost GPU + LGB + XGB)",
+      "deployment": "Server / Cloud Batch",
+      "oofAuc": 0.77592,
+      "ece10": 0.00686,
+      "brier": 0.16202
+    }
+  ],
+  "bootstrapTests": {
+    "browserMultimodalVsTabular": {
+      "deltaMean": 0.01819,
+      "ci95Low": 0.01148,
+      "ci95High": 0.02476,
+      "pOneSided": 0.00125
+    },
+    "serverStackVsTabular": {
+      "deltaMean": 0.02562,
+      "ci95Low": 0.0171,
+      "ci95High": 0.0346,
+      "pOneSided": 0.00125
+    }
+  },
+  "faq772118CpuRetrainSec": 1.27,
+  "treeParityMaxAbsDiff": 0.0,
+  "topFeatureImportances": [
+    {
+      "feature": "age_months",
+      "gain": 10190.9
+    },
+    {
+      "feature": "vision_pawpularity",
+      "gain": 9017.9
+    },
+    {
+      "feature": "photo_per_pet_log1p",
+      "gain": 4871.9
+    },
+    {
+      "feature": "age_log1p",
+      "gain": 2956.7
+    },
+    {
+      "feature": "is_mixed_breed",
+      "gain": 2586.6
+    },
+    {
+      "feature": "desc_upper_ratio",
+      "gain": 2402.1
+    },
+    {
+      "feature": "state_prior_ls",
+      "gain": 2224.6
+    },
+    {
+      "feature": "has_secondary_breed",
+      "gain": 2150.7
+    },
+    {
+      "feature": "vet_deficit_log1p",
+      "gain": 1850.4
+    },
+    {
+      "feature": "vision_dog_prob",
+      "gain": 1796.2
+    },
+    {
+      "feature": "vis_pc_0",
+      "gain": 1769.9
+    },
+    {
+      "feature": "vision_flag_3",
+      "gain": 1537.6
+    },
+    {
+      "feature": "desc_chars_log1p",
+      "gain": 1410.6
+    },
+    {
+      "feature": "vision_flag_2",
+      "gain": 1383.9
+    },
+    {
+      "feature": "vision_flag_11",
+      "gain": 1351.8
+    },
+    {
+      "feature": "vet_unsure_cnt",
+      "gain": 970.8
+    },
+    {
+      "feature": "quantity_log1p",
+      "gain": 845.8
+    },
+    {
+      "feature": "vis_pc_2",
+      "gain": 844.7
+    }
+  ],
+  "subgroupParity": [
+    {
+      "cohort": "Dogs",
+      "n": 8132,
+      "empiricalLongStayPct": 29.7,
+      "predictedLongStayPct": 29.2,
+      "calibrationGapPct": 0.5,
+      "auc": 0.7742
+    },
+    {
+      "cohort": "Cats",
+      "n": 6861,
+      "empiricalLongStayPct": 26.0,
+      "predictedLongStayPct": 25.9,
+      "calibrationGapPct": 0.04,
+      "auc": 0.7591
+    },
+    {
+      "cohort": "Dark Coat",
+      "n": 4315,
+      "empiricalLongStayPct": 29.1,
+      "predictedLongStayPct": 28.6,
+      "calibrationGapPct": 0.53,
+      "auc": 0.7475
+    },
+    {
+      "cohort": "Light / Cream / Tricolor",
+      "n": 7566,
+      "empiricalLongStayPct": 27.9,
+      "predictedLongStayPct": 27.9,
+      "calibrationGapPct": 0.03,
+      "auc": 0.7786
+    },
+    {
+      "cohort": "Klang Valley (KL + Selangor)",
+      "n": 12559,
+      "empiricalLongStayPct": 26.6,
+      "predictedLongStayPct": 26.7,
+      "calibrationGapPct": 0.03,
+      "auc": 0.7669
+    },
+    {
+      "cohort": "Regional States Outside KL/Selangor",
+      "n": 2434,
+      "empiricalLongStayPct": 35.0,
+      "predictedLongStayPct": 33.1,
+      "calibrationGapPct": 1.93,
+      "auc": 0.7634
+    },
+    {
+      "cohort": "Zero-Photo Listings (PhotoAmt=0)",
+      "n": 341,
+      "empiricalLongStayPct": 62.5,
+      "predictedLongStayPct": 61.3,
+      "calibrationGapPct": 1.19,
+      "auc": 0.6878
+    },
+    {
+      "cohort": "Seniors (>=60 months)",
+      "n": 591,
+      "empiricalLongStayPct": 31.0,
+      "predictedLongStayPct": 30.9,
+      "calibrationGapPct": 0.11,
+      "auc": 0.7391
+    }
+  ],
+  "calibrationBins": [
+    {
+      "bin": "0-10%",
+      "n": 2724,
+      "meanPredicted": 0.0689,
+      "empiricalRate": 0.0609
+    },
+    {
+      "bin": "10-20%",
+      "n": 4073,
+      "meanPredicted": 0.1453,
+      "empiricalRate": 0.1483
+    },
+    {
+      "bin": "20-30%",
+      "n": 2611,
+      "meanPredicted": 0.2491,
+      "empiricalRate": 0.252
+    },
+    {
+      "bin": "30-40%",
+      "n": 1968,
+      "meanPredicted": 0.3518,
+      "empiricalRate": 0.3659
+    },
+    {
+      "bin": "40-50%",
+      "n": 1343,
+      "meanPredicted": 0.4579,
+      "empiricalRate": 0.4527
+    },
+    {
+      "bin": "50-60%",
+      "n": 1062,
+      "meanPredicted": 0.5474,
+      "empiricalRate": 0.5687
+    },
+    {
+      "bin": "60-70%",
+      "n": 756,
+      "meanPredicted": 0.6508,
+      "empiricalRate": 0.6627
+    },
+    {
+      "bin": "70-80%",
+      "n": 394,
+      "meanPredicted": 0.7358,
+      "empiricalRate": 0.7284
+    },
+    {
+      "bin": "80-90%",
+      "n": 49,
+      "meanPredicted": 0.8368,
+      "empiricalRate": 0.7755
+    },
+    {
+      "bin": "90-100%",
+      "n": 13,
+      "meanPredicted": 0.9322,
+      "empiricalRate": 0.8462
+    }
+  ],
+  "confoundingAudit": [
+    {
+      "stratum": "Raw Aggregate (Unstratified Illusion)",
+      "nTotal": 14993,
+      "sterilizedYesRate": 41.6,
+      "sterilizedNoRate": 21.4,
+      "nYes": 3101,
+      "nNo": 10077
+    },
+    {
+      "stratum": "0-3 Months (Puppies / Kittens - 53% of data)",
+      "nTotal": 7952,
+      "sterilizedYesRate": 32.3,
+      "sterilizedNoRate": 16.0,
+      "nYes": 279,
+      "nNo": 6919
+    },
+    {
+      "stratum": "4-11 Months (Juveniles)",
+      "nTotal": 3292,
+      "sterilizedYesRate": 39.8,
+      "sterilizedNoRate": 32.9,
+      "nYes": 925,
+      "nNo": 2002
+    },
+    {
+      "stratum": "12-35 Months (Young Adults)",
+      "nTotal": 2374,
+      "sterilizedYesRate": 46.3,
+      "sterilizedNoRate": 36.7,
+      "nYes": 1163,
+      "nNo": 765
+    },
+    {
+      "stratum": "36+ Months (Adults & Seniors)",
+      "nTotal": 1375,
+      "sterilizedYesRate": 40.2,
+      "sterilizedNoRate": 28.6,
+      "nYes": 734,
+      "nNo": 391
+    }
+  ],
+  "unitEconomicsBom": [
+    {
+      "mau": 1000,
+      "monthlyAiCalls": 1400,
+      "cloudVlmApiUsd": 23.2,
+      "microVpsUsd": 6.87,
+      "edgeOnnxStaticUsd": 0.0,
+      "savingsPct": 100.0
+    },
+    {
+      "mau": 5000,
+      "monthlyAiCalls": 7000,
+      "cloudVlmApiUsd": 68.0,
+      "microVpsUsd": 6.87,
+      "edgeOnnxStaticUsd": 0.0,
+      "savingsPct": 100.0
+    },
+    {
+      "mau": 10000,
+      "monthlyAiCalls": 14000,
+      "cloudVlmApiUsd": 124.0,
+      "microVpsUsd": 6.87,
+      "edgeOnnxStaticUsd": 0.0,
+      "savingsPct": 100.0
+    },
+    {
+      "mau": 50000,
+      "monthlyAiCalls": 70000,
+      "cloudVlmApiUsd": 584.0,
+      "microVpsUsd": 12.87,
+      "edgeOnnxStaticUsd": 0.87,
+      "savingsPct": 99.85
+    },
+    {
+      "mau": 100000,
+      "monthlyAiCalls": 140000,
+      "cloudVlmApiUsd": 1168.0,
+      "microVpsUsd": 18.87,
+      "edgeOnnxStaticUsd": 0.87,
+      "savingsPct": 99.93
+    },
+    {
+      "mau": 1000000,
+      "monthlyAiCalls": 1400000,
+      "cloudVlmApiUsd": 11948.0,
+      "microVpsUsd": 150.87,
+      "edgeOnnxStaticUsd": 20.0,
+      "savingsPct": 99.83
+    }
+  ]
+}

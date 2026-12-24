@@ -1,0 +1,14 @@
+.venv/
+.tmp/
+.cache/
+.tools/
+.vercel/
+data/
+node_modules/
+.next/
+artifacts/kaggle_run/_tmp*
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.env*
+!.env.example
