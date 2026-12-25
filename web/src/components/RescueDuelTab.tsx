@@ -11,7 +11,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import type { BotGuardVerdict, LanguageMode, LedgerEntry } from "@/lib/types";
+import type { BotGuardVerdict, LanguageMode, LedgerEntry, LedgerSummary } from "@/lib/types";
 
 interface DuelRound {
   id: string;
@@ -160,6 +160,7 @@ interface RescueDuelTabProps {
   lang: LanguageMode;
   botVerdict: BotGuardVerdict;
   ledgerEntries: LedgerEntry[];
+  ledgerSummary: LedgerSummary | null;
   onRecordInteraction: () => void;
   onClaimMatch: (score: number, total: number) => Promise<boolean>;
 }
@@ -168,6 +169,7 @@ export default function RescueDuelTab({
   lang,
   botVerdict,
   ledgerEntries,
+  ledgerSummary,
   onRecordInteraction,
   onClaimMatch,
 }: RescueDuelTabProps) {
@@ -428,12 +430,35 @@ export default function RescueDuelTab({
 
         {/* Live Community Ledger */}
         <div className="fg-card p-5">
-          <h3 className="font-semibold text-[#0F2F28]">
-            Transparent Community & Sponsor Ledger (Sandbox)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-[#0F2F28]">
+              Transparent Community &amp; Sponsor Ledger
+            </h3>
+            {ledgerSummary && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-900">
+                {ledgerSummary.blobActive ? "Vercel Blob Durable" : "HMAC Sandbox"}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-[#6B7280]">
             Real-time audit trail showing payment rail fees vs net RM reaching shelter medical pools.
           </p>
+          {ledgerSummary && (
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-lg border border-[#E6DFD2] bg-[#FFFBF4] px-2.5 py-2">
+                <div className="text-[10px] text-[#6B7280]">Net Pool ({ledgerSummary.count} gifts)</div>
+                <div className="font-mono font-extrabold text-[#0F2F28]">
+                  RM {ledgerSummary.totalNetRm.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-2">
+                <div className="text-[10px] text-[#6B7280]">Saved vs Card Fees</div>
+                <div className="font-mono font-extrabold text-amber-900">
+                  +RM {ledgerSummary.totalFeesSavedVsCardRm.toFixed(2)}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
             {ledgerEntries.slice(0, 8).map((entry) => (
               <div

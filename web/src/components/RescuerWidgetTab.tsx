@@ -18,6 +18,7 @@ import {
 import labelsData from "@/data/petfinderLabels.json";
 import {
   type EdgeAdoptionModelBundle,
+  analyzeTextRidge,
   evaluateAdoptionRisk,
   optimizeStateAllocation,
 } from "@/lib/adoptionTrees";
@@ -26,9 +27,11 @@ import type {
   CanvasMetrics,
   EnhancementPreset,
   LanguageMode,
+  LedgerEntry,
   PetProfileInput,
   VisionOnnxResult,
 } from "@/lib/types";
+import type { CheckoutRequest } from "./SandboxCheckoutModal";
 
 interface RescuerWidgetTabProps {
   lang: LanguageMode;
@@ -40,7 +43,10 @@ interface RescuerWidgetTabProps {
   edgeBundle: EdgeAdoptionModelBundle | null;
   onChangePet: (next: PetProfileInput) => void;
   onApplyStudioGlow?: () => void;
-  onLogTriagePledge: (petName: string, stateName: string, grossRm: number) => Promise<boolean>;
+  onOpenCheckout: (
+    request: CheckoutRequest,
+    onCompleted?: (entry: LedgerEntry) => void
+  ) => void;
 }
 
 const HEALTH_BUCKETS = ["Same Day", "1–7 Days", "8–30 Days", "31–90 Days", ">100 Days"] as const;
@@ -55,7 +61,7 @@ export default function RescuerWidgetTab({
   edgeBundle,
   onChangePet,
   onApplyStudioGlow,
-  onLogTriagePledge,
+  onOpenCheckout,
 }: RescuerWidgetTabProps) {
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [makingPoster, setMakingPoster] = useState(false);
@@ -79,6 +85,11 @@ export default function RescuerWidgetTab({
   const risk = useMemo(
     () => evaluateAdoptionRisk(pet, vision, canvasMetrics, edgeBundle),
     [pet, vision, canvasMetrics, edgeBundle]
+  );
+
+  const textAnalysis = useMemo(
+    () => analyzeTextRidge(pet.name, pet.description, edgeBundle),
+    [pet.name, pet.description, edgeBundle]
   );
 
   const knapsack = useMemo(
@@ -349,6 +360,82 @@ export default function RescuerWidgetTab({
             />
           </label>
 
+          {/* Live EN/BM Text Ridge Telemetry & Factual Copy Coach */}
+          <div className="mt-2.5 rounded-xl border border-[#E6DFD2] bg-[#FFFBF4] p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[#0F2F28]">
+                {lang === "bm"
+                  ? "Telemetri Teks EN/BM (Model Ridge 320-Istilah)"
+                  : "Live EN/BM Story Telemetry (320-Term Text Ridge)"}
+              </span>
+              <span className="font-mono text-[11px] font-bold text-[#0D9488] tabular-nums">
+                text_ridge_logit = {textAnalysis.logit.toFixed(2)}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {textAnalysis.matchedTerms.length === 0 ? (
+                <span className="text-[11px] text-[#6B7280]">
+                  Add home-readiness, vaccination, or adoption contact specifics to score phrase signals live.
+                </span>
+              ) : (
+                textAnalysis.matchedTerms.slice(0, 8).map((tm) => {
+                  const helps = tm.weight < 0;
+                  return (
+                    <span
+                      key={tm.term}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold border ${
+                        helps
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      <span>&ldquo;{tm.term}&rdquo;</span>
+                      <span>{tm.weight >= 0 ? `+${tm.weight.toFixed(2)}` : tm.weight.toFixed(2)}</span>
+                    </span>
+                  );
+                })
+              )}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const add = "Indoor calm & litter/toilet trained. Pick up friendly at foster home.";
+                  if (!pet.description.toLowerCase().includes("litter")) {
+                    onChangePet({ ...pet, description: `${pet.description.trim()} ${add}`.trim() });
+                  }
+                }}
+                className="rounded-lg border border-[#D6CFC2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2F28] hover:bg-[#F5EFE6]"
+              >
+                + Indoor / Pick-Up Ready
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const addBm = "Jinak, manja & sesuai untuk keluarga. Hubungi untuk temujanji adopsi.";
+                  if (!pet.description.toLowerCase().includes("jinak")) {
+                    onChangePet({ ...pet, description: `${pet.description.trim()} ${addBm}`.trim() });
+                  }
+                }}
+                className="rounded-lg border border-[#D6CFC2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2F28] hover:bg-[#F5EFE6]"
+              >
+                + Append Bahasa Melayu
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const addCta = "Adopt pls with open viewing hours (10am-6pm) — contact fosterer for meet & greet.";
+                  if (!pet.description.toLowerCase().includes("adopt pls")) {
+                    onChangePet({ ...pet, description: `${pet.description.trim()} ${addCta}`.trim() });
+                  }
+                }}
+                className="rounded-lg border border-[#D6CFC2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2F28] hover:bg-[#F5EFE6]"
+              >
+                + Viewing Hours CTA
+              </button>
+            </div>
+          </div>
+
           {/* Instant 1-Click Actionable WhatsApp Poster & Bio */}
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -546,15 +633,23 @@ export default function RescuerWidgetTab({
                 </h4>
                 <button
                   type="button"
-                  onClick={async () => {
-                    const ok = await onLogTriagePledge(
-                      pet.name || "Rescued Pet",
-                      stateName,
-                      Math.max(25, Math.min(250, risk.vetDeficitRm || 35))
+                  onClick={() => {
+                    const suggestedRm = Math.max(25, Math.min(250, risk.vetDeficitRm || 35));
+                    onOpenCheckout(
+                      {
+                        type: "rescue_triage",
+                        title: "Sponsor Shelter Medical & Kibble Care",
+                        titleBm: "Taja Dana Perubatan & Makanan Perlindungan",
+                        petName: pet.name || "Rescued Pet",
+                        defaultStateName: stateName,
+                        defaultRm: suggestedRm,
+                      },
+                      (entry) => {
+                        setPledgedMsg(
+                          `Confirmed ${entry.paymentRail} RM ${entry.grossRm.toFixed(2)} (net RM ${entry.netShelterRm.toFixed(2)} -> ${entry.stateName})!`
+                        );
+                      }
                     );
-                    if (ok) {
-                      setPledgedMsg("Care micro-pledge logged via DuitNow QR sandbox!");
-                    }
                   }}
                   className="rounded-lg bg-[#0D9488] px-2.5 py-1 text-[11px] font-bold text-white"
                 >

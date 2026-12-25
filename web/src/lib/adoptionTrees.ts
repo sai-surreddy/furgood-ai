@@ -4,6 +4,7 @@ import type {
   CounterfactualLever,
   FeatureAttributionDriver,
   PetProfileInput,
+  TextTermMatch,
   VisionOnnxResult,
 } from "./types";
 
@@ -157,13 +158,17 @@ export function applyMonotoneCalibrator(
   return Math.max(0.001, Math.min(0.999, p));
 }
 
-export function computeTextRidgeLogit(
+/**
+ * Scores EN/BM/CJK listing text using the fold-pure Ridge linear model and returns
+ * matched terms sorted by absolute log-odds contribution for interactive UI coaching.
+ */
+export function analyzeTextRidge(
   name: string,
   description: string,
   bundle: EdgeAdoptionModelBundle | null
-): number {
+): { logit: number; matchedTerms: TextTermMatch[] } {
   const tr = bundle?.textRidge;
-  if (!tr) return 0;
+  if (!tr) return { logit: 0, matchedTerms: [] };
   const txt = `${name || ""} ${description || ""}`.toLowerCase();
   const words = (txt.match(/[a-z0-9]{2,24}/g) || []).slice(0, 120);
   const terms = new Set<string>(words);
@@ -171,11 +176,24 @@ export function computeTextRidgeLogit(
     terms.add(`${words[i]} ${words[i + 1]}`);
   }
   let sum = tr.intercept;
+  const matchedTerms: TextTermMatch[] = [];
   terms.forEach((t) => {
     const w = tr.termWeights[t];
-    if (w !== undefined) sum += w;
+    if (w !== undefined) {
+      sum += w;
+      matchedTerms.push({ term: t, weight: w });
+    }
   });
-  return sum;
+  matchedTerms.sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight));
+  return { logit: sum, matchedTerms };
+}
+
+export function computeTextRidgeLogit(
+  name: string,
+  description: string,
+  bundle: EdgeAdoptionModelBundle | null
+): number {
+  return analyzeTextRidge(name, description, bundle).logit;
 }
 
 export function buildAdoptionFeatureMap(

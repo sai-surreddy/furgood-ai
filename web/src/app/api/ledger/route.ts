@@ -1,8 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { get, list, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
-import type { LedgerEntry } from "@/lib/types";
+import type { LedgerEntry, LedgerSummary } from "@/lib/types";
 
 const COOKIE_NAME = "furgood_ledger_v1";
+const BLOB_PREFIX = "ledger/";
 // Sandbox demo HMAC key (simulated sandbox pledges only — zero real financial instruments)
 const LEDGER_SECRET =
   process.env.LEDGER_HMAC_SECRET || "furgood-demo-sandbox-hmac-2027-petfinder";
@@ -60,9 +62,10 @@ const SEED_ENTRIES: LedgerEntry[] = [
   },
 ];
 
-// Global instance state persists within warm Fluid Compute containers on Vercel Hobby
+// Global instance cache persists immutable Blob parses + warm container entries
 const globalForLedger = globalThis as unknown as {
   __furgoodLedger?: LedgerEntry[];
+  __furgoodBlobEntries?: Map<string, LedgerEntry>;
 };
 
 function getWarmLedger(): LedgerEntry[] {
@@ -70,6 +73,76 @@ function getWarmLedger(): LedgerEntry[] {
     globalForLedger.__furgoodLedger = [];
   }
   return globalForLedger.__furgoodLedger;
+}
+
+function getBlobCache(): Map<string, LedgerEntry> {
+  if (!globalForLedger.__furgoodBlobEntries) {
+    globalForLedger.__furgoodBlobEntries = new Map<string, LedgerEntry>();
+  }
+  return globalForLedger.__furgoodBlobEntries;
+}
+
+function isBlobEnabled(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+function isValidLedgerEntry(item: unknown): item is LedgerEntry {
+  if (!item || typeof item !== "object") return false;
+  const obj = item as Partial<LedgerEntry>;
+  return (
+    typeof obj.id === "string" &&
+    typeof obj.netShelterRm === "number" &&
+    typeof obj.petName === "string"
+  );
+}
+
+async function readBlobEntries(): Promise<LedgerEntry[]> {
+  if (!isBlobEnabled()) return [];
+  const cache = getBlobCache();
+  try {
+    const { blobs } = await list({ prefix: BLOB_PREFIX, limit: 35 });
+    const missing = blobs.filter((b) => !cache.has(b.pathname));
+    if (missing.length > 0) {
+      await Promise.all(
+        missing.map(async (b) => {
+          try {
+            const res = await get(b.pathname, { access: "private" });
+            if (res?.statusCode === 200 && res.stream) {
+              const parsed = (await new Response(res.stream).json()) as unknown;
+              if (isValidLedgerEntry(parsed)) {
+                cache.set(b.pathname, parsed);
+              }
+            }
+          } catch {
+            // Skip individual unreadable blob cleanly without failing ledger GET
+          }
+        })
+      );
+    }
+    return blobs
+      .map((b) => cache.get(b.pathname))
+      .filter((e): e is LedgerEntry => Boolean(e));
+  } catch {
+    return Array.from(cache.values());
+  }
+}
+
+async function writeBlobEntry(entry: LedgerEntry): Promise<boolean> {
+  if (!isBlobEnabled()) return false;
+  try {
+    // Reversed epoch keeps newest immutable ledger entries first in Blob list()
+    const revTs = String(Math.max(0, 9999999999999 - Date.now())).padStart(13, "0");
+    const pathname = `${BLOB_PREFIX}${revTs}-${entry.id}.json`;
+    await put(pathname, JSON.stringify(entry), {
+      access: "private",
+      addRandomSuffix: false,
+      contentType: "application/json",
+    });
+    getBlobCache().set(pathname, entry);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function signPayload(payloadB64: string): string {
@@ -104,13 +177,7 @@ function readSignedCookieEntries(request: Request): LedgerEntry[] {
     }
     const decoded = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
     if (!Array.isArray(decoded)) return [];
-    return decoded.filter(
-      (item): item is LedgerEntry =>
-        Boolean(item) &&
-        typeof item.id === "string" &&
-        typeof item.netShelterRm === "number" &&
-        typeof item.petName === "string"
-    );
+    return decoded.filter(isValidLedgerEntry);
   } catch {
     return [];
   }
@@ -122,10 +189,13 @@ function encodeSignedCookieValue(userEntries: LedgerEntry[]): string {
   return `${payloadB64}.${signPayload(payloadB64)}`;
 }
 
-function mergeLedger(cookieEntries: LedgerEntry[]): LedgerEntry[] {
+function mergeLedger(
+  blobEntries: LedgerEntry[],
+  cookieEntries: LedgerEntry[]
+): LedgerEntry[] {
   const seen = new Set<string>();
   const combined: LedgerEntry[] = [];
-  for (const source of [cookieEntries, getWarmLedger(), SEED_ENTRIES]) {
+  for (const source of [blobEntries, cookieEntries, getWarmLedger(), SEED_ENTRIES]) {
     for (const item of source) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
@@ -150,26 +220,57 @@ function computeRailFee(
   return Number((amountRm * 0.025 + 1.0).toFixed(2));
 }
 
+function buildSummary(entries: LedgerEntry[], blobActive: boolean): LedgerSummary {
+  const stateMap = new Map<string, { netRm: number; count: number }>();
+  let totalGrossRm = 0;
+  let totalNetRm = 0;
+  let totalFeesSavedVsCardRm = 0;
+
+  for (const e of entries) {
+    totalGrossRm += e.grossRm;
+    totalNetRm += e.netShelterRm;
+    const cardFee = e.grossRm * 0.025 + 1.0;
+    totalFeesSavedVsCardRm += Math.max(0, cardFee - e.railFeeRm);
+    const prev = stateMap.get(e.stateName) ?? { netRm: 0, count: 0 };
+    stateMap.set(e.stateName, {
+      netRm: Number((prev.netRm + e.netShelterRm).toFixed(2)),
+      count: prev.count + 1,
+    });
+  }
+
+  const byState = Array.from(stateMap.entries())
+    .map(([stateName, agg]) => ({ stateName, ...agg }))
+    .sort((a, b) => b.netRm - a.netRm)
+    .slice(0, 6);
+
+  return {
+    count: entries.length,
+    totalGrossRm: Number(totalGrossRm.toFixed(2)),
+    totalNetRm: Number(totalNetRm.toFixed(2)),
+    totalFeesSavedVsCardRm: Number(totalFeesSavedVsCardRm.toFixed(2)),
+    blobActive,
+    persistedMode: blobActive
+      ? "Vercel Blob Private Ledger (sin1) + HMAC Cookie ($0/mo Free Tier)"
+      : "HMAC-SHA256 Signed Session + Warm Edge Ledger ($0 DB cost)",
+    feeSavingsNote:
+      "DuitNow QR saves vs flat RM 1.00 FPX for all gifts <= RM 285.71",
+    byState,
+  };
+}
+
 export async function GET(request: Request) {
-  const cookieEntries = readSignedCookieEntries(request);
-  const entries = mergeLedger(cookieEntries);
-  const totalGrossRm = Number(
-    entries.reduce((acc, e) => acc + e.grossRm, 0).toFixed(2)
-  );
-  const totalNetRm = Number(
-    entries.reduce((acc, e) => acc + e.netShelterRm, 0).toFixed(2)
-  );
+  const blobActive = isBlobEnabled();
+  const [blobEntries, cookieEntries] = await Promise.all([
+    readBlobEntries(),
+    Promise.resolve(readSignedCookieEntries(request)),
+  ]);
+  const entries = mergeLedger(blobEntries, cookieEntries);
+  const summary = buildSummary(entries, blobActive);
+
   return NextResponse.json(
     {
       entries: entries.slice(0, 40),
-      summary: {
-        count: entries.length,
-        totalGrossRm,
-        totalNetRm,
-        persistedMode: "HMAC-SHA256 Signed Session + Warm Edge Ledger ($0 DB cost)",
-        feeSavingsNote:
-          "DuitNow QR saves vs flat RM 1.00 FPX for all gifts <= RM 285.71",
-      },
+      summary,
     },
     {
       headers: {
@@ -192,7 +293,10 @@ export async function POST(request: Request) {
     }>;
 
     // Anti-Sybil guard for sponsor-matched / duel payouts
-    if (body.verifiedHuman === false || (typeof body.botScore === "number" && body.botScore >= 0.72)) {
+    if (
+      body.verifiedHuman === false ||
+      (typeof body.botScore === "number" && body.botScore >= 0.72)
+    ) {
       return NextResponse.json(
         {
           error: "Blocked by Layer-4 Anti-Abuse Guard",
@@ -229,7 +333,9 @@ export async function POST(request: Request) {
       body.paymentRail as LedgerEntry["paymentRail"]
     )
       ? (body.paymentRail as LedgerEntry["paymentRail"])
-      : "DuitNow QR";
+      : grossRm > 285.71
+        ? "FPX"
+        : "DuitNow QR";
 
     const petName = String(body.petName || "Community Shelter Pet")
       .replace(/[<>]/g, "")
@@ -265,7 +371,12 @@ export async function POST(request: Request) {
       warmLedger.length = 120;
     }
 
-    const res = NextResponse.json({ entry, ok: true }, { status: 201 });
+    const blobPersisted = await writeBlobEntry(entry);
+
+    const res = NextResponse.json(
+      { entry, ok: true, blobPersisted },
+      { status: 201 }
+    );
     res.cookies.set(COOKIE_NAME, encodeSignedCookieValue(updatedUserEntries), {
       httpOnly: true,
       sameSite: "lax",

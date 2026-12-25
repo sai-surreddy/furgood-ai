@@ -20,6 +20,7 @@ const STATE_NAMES: Record<number, string> = {
 
 export default function PetFinderSandboxPage() {
   const [poolTotalRm, setPoolTotalRm] = useState(119.65);
+  const [blobActive, setBlobActive] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<string | null>(null);
   const [trustScore, setTrustScore] = useState(98);
 
@@ -27,8 +28,9 @@ export default function PetFinderSandboxPage() {
     try {
       const r = await fetch("/api/ledger", { cache: "no-store" });
       if (!r.ok) return;
-      const d = (await r.json()) as { summary: { totalNetRm: number } };
+      const d = (await r.json()) as { summary: { totalNetRm: number; blobActive?: boolean } };
       setPoolTotalRm(d.summary.totalNetRm);
+      if (typeof d.summary.blobActive === "boolean") setBlobActive(d.summary.blobActive);
     } catch {
       // ignore fetch issue
     }
@@ -127,7 +129,12 @@ export default function PetFinderSandboxPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {blobActive && (
+              <span className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 font-mono text-[10px] font-bold text-teal-900">
+                Blob Durable (sin1)
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-900">
               <ShieldCheck className="h-3.5 w-3.5" />
               Trust {trustScore}%

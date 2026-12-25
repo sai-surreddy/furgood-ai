@@ -159,6 +159,11 @@ export interface BotGuardVerdict {
   features: Record<string, number>;
 }
 
+export interface TextTermMatch {
+  term: string;
+  weight: number;
+}
+
 export interface LedgerEntry {
   id: string;
   timestamp: string;
@@ -170,4 +175,15 @@ export interface LedgerEntry {
   netShelterRm: number;
   paymentRail: "DuitNow QR" | "FPX" | "Card";
   verifiedHuman: boolean;
+}
+
+export interface LedgerSummary {
+  count: number;
+  totalGrossRm: number;
+  totalNetRm: number;
+  totalFeesSavedVsCardRm: number;
+  blobActive: boolean;
+  persistedMode: string;
+  feeSavingsNote: string;
+  byState: { stateName: string; netRm: number; count: number }[];
 }

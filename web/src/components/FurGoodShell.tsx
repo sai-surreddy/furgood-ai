@@ -34,6 +34,7 @@ import type {
   ImageAbuseAudit,
   LanguageMode,
   LedgerEntry,
+  LedgerSummary,
   PetProfileInput,
   TwinArchetypeMatch,
   VisionOnnxResult,
@@ -44,6 +45,7 @@ import AuditCostLabTab, {
 } from "./AuditCostLabTab";
 import RescueDuelTab from "./RescueDuelTab";
 import RescuerWidgetTab from "./RescuerWidgetTab";
+import SandboxCheckoutModal, { type CheckoutRequest } from "./SandboxCheckoutModal";
 import StudioTwinTab from "./StudioTwinTab";
 
 type ActiveTab = "studio" | "duel" | "triage" | "audit";
@@ -121,7 +123,12 @@ export default function FurGoodShell() {
 
   // Live ledger & telemetry (initialized cleanly post-hydration for Next 16 Cache Components)
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
+  const [ledgerSummary, setLedgerSummary] = useState<LedgerSummary | null>(null);
   const [totalNetRm, setTotalNetRm] = useState<number>(119.65);
+  const [checkoutState, setCheckoutState] = useState<{
+    request: CheckoutRequest | null;
+    onCompleted?: (entry: LedgerEntry) => void;
+  }>({ request: null });
   const [botVerdict, setBotVerdict] = useState(() =>
     evaluateBotGuard({
       sessionStartMs: 1766599970000,
@@ -145,9 +152,10 @@ export default function FurGoodShell() {
       if (!r.ok) return;
       const d = (await r.json()) as {
         entries: LedgerEntry[];
-        summary: { totalNetRm: number };
+        summary: LedgerSummary;
       };
       setLedgerEntries(d.entries);
+      setLedgerSummary(d.summary);
       setTotalNetRm(d.summary.totalNetRm);
     } catch {
       // ignore network error
@@ -288,7 +296,8 @@ export default function FurGoodShell() {
     petName: string;
     stateName: string;
     grossRm: number;
-  }): Promise<boolean> => {
+    paymentRail?: "DuitNow QR" | "FPX";
+  }): Promise<LedgerEntry | null> => {
     liveTelemetry.recordShare();
     const verdict = evaluateBotGuard(liveTelemetry.snapshot(), antiAbuse ?? undefined);
     try {
@@ -297,17 +306,26 @@ export default function FurGoodShell() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payload,
-          paymentRail: payload.grossRm > 285 ? "FPX" : "DuitNow QR",
+          paymentRail: payload.paymentRail ?? (payload.grossRm > 285.71 ? "FPX" : "DuitNow QR"),
           verifiedHuman: !verdict.isFlaggedBot,
           botScore: verdict.botProbability,
         }),
       });
-      if (!res.ok) return false;
+      if (!res.ok) return null;
+      const data = (await res.json()) as { entry?: LedgerEntry };
       await refreshLedger();
-      return true;
+      return data.entry ?? null;
     } catch {
-      return false;
+      return null;
     }
+  };
+
+  const openCheckout = (
+    request: CheckoutRequest,
+    onCompleted?: (entry: LedgerEntry) => void
+  ) => {
+    liveTelemetry.markUploadOrInteraction();
+    setCheckoutState({ request, onCompleted });
   };
 
   const navTabs: {
@@ -468,6 +486,11 @@ export default function FurGoodShell() {
                 ? `Edge AUC ${metricsJson.adoptionAblationLadder[3].oofAuc.toFixed(4)} · ECE ${(metricsJson.adoptionAblationLadder[3].ece10 ?? 0.0077).toFixed(4)}`
                 : "Edge AUC 0.7683 · ECE 0.0077"}
             </span>
+            {ledgerSummary?.blobActive && (
+              <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-900 border border-teal-200">
+                Blob Durable Ledger (sin1)
+              </span>
+            )}
             <span className="rounded-md bg-amber-50 px-2 py-0.5 font-bold text-amber-900 border border-amber-200">
               99.8–100% Margin Saved
             </span>
@@ -498,7 +521,7 @@ export default function FurGoodShell() {
                 liveTelemetry.markUploadOrInteraction();
                 setActivePreset(p);
               }}
-              onLogSandboxTransaction={logTransaction}
+              onOpenCheckout={openCheckout}
               onSendToTriage={() => setActiveTab("triage")}
             />
           </div>
@@ -510,15 +533,16 @@ export default function FurGoodShell() {
               lang={lang}
               botVerdict={botVerdict}
               ledgerEntries={ledgerEntries}
+              ledgerSummary={ledgerSummary}
               onRecordInteraction={() => liveTelemetry.markUploadOrInteraction()}
               onClaimMatch={async (score, total) => {
-                const ok = await logTransaction({
+                const entry = await logTransaction({
                   type: "duel_match",
                   petName: `Daily Rescue Duel (${score}/${total} verified)`,
                   stateName: "Pulau Pinang",
                   grossRm: 2,
                 });
-                return ok;
+                return Boolean(entry);
               }}
             />
           </div>
@@ -543,14 +567,7 @@ export default function FurGoodShell() {
                 liveTelemetry.markUploadOrInteraction();
                 setActivePreset("studio_glow");
               }}
-              onLogTriagePledge={(petName, stateName, grossRm) =>
-                logTransaction({
-                  type: "rescue_triage",
-                  petName,
-                  stateName,
-                  grossRm,
-                })
-              }
+              onOpenCheckout={openCheckout}
             />
           </div>
         )}
@@ -596,6 +613,22 @@ export default function FurGoodShell() {
           </div>
         </div>
       </footer>
+
+      {/* DuitNow QR / FPX Smart-Rail Sandbox Checkout Modal */}
+      <SandboxCheckoutModal
+        open={Boolean(checkoutState.request)}
+        lang={lang}
+        request={checkoutState.request}
+        blobActive={Boolean(ledgerSummary?.blobActive)}
+        onClose={() => setCheckoutState({ request: null })}
+        onConfirm={async (payload) => {
+          const entry = await logTransaction(payload);
+          if (entry && checkoutState.onCompleted) {
+            checkoutState.onCompleted(entry);
+          }
+          return entry;
+        }}
+      />
 
       {/* Mobile Bottom Tab Dock */}
       <nav className="fg-header-glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-[#E6DFD2] p-1.5 md:hidden">

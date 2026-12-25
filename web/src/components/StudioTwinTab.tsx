@@ -18,9 +18,11 @@ import type {
   EnhancementPreset,
   ImageAbuseAudit,
   LanguageMode,
+  LedgerEntry,
   TwinArchetypeMatch,
   VisionOnnxResult,
 } from "@/lib/types";
+import type { CheckoutRequest } from "./SandboxCheckoutModal";
 import { SAMPLE_SCENARIOS } from "@/lib/sampleCatalogue";
 import {
   extractCanvasMetricsAndTensor,
@@ -56,12 +58,10 @@ interface StudioTwinTabProps {
   onSelectSample: (sampleId: string) => void;
   onUploadFile: (file: File) => void;
   onSelectPreset: (preset: EnhancementPreset) => void;
-  onLogSandboxTransaction: (payload: {
-    type: "pledge" | "supporter_pass";
-    petName: string;
-    stateName: string;
-    grossRm: number;
-  }) => Promise<boolean>;
+  onOpenCheckout: (
+    request: CheckoutRequest,
+    onCompleted?: (entry: LedgerEntry) => void
+  ) => void;
   onSendToTriage: () => void;
 }
 
@@ -114,7 +114,7 @@ export default function StudioTwinTab({
   onSelectSample,
   onUploadFile,
   onSelectPreset,
-  onLogSandboxTransaction,
+  onOpenCheckout,
   onSendToTriage,
 }: StudioTwinTabProps) {
   const [splitPct, setSplitPct] = useState(65);
@@ -183,35 +183,39 @@ export default function StudioTwinTab({
     }
   };
 
-  const handleUnlockSupporter = async () => {
+  const handleUnlockSupporter = () => {
     const leadTwin = twins[0];
-    const ok = await onLogSandboxTransaction({
-      type: "supporter_pass",
-      petName: leadTwin ? `Twin ${leadTwin.archetypeName}` : "Shelter Studio Supporter",
-      stateName: leadTwin?.stateName ?? "Selangor",
-      grossRm: pledgeRm,
-    });
-    if (ok) {
-      setSupporterUnlocked(true);
-      setPledgeStatus(
-        lang === "bm"
-          ? `Pas Penyokong RM ${pledgeRm} direkodkan (simulasi DuitNow QR). 100% baki bersih ke dana perubatan haiwan.`
-          : `Supporter Pass RM ${pledgeRm} recorded (DuitNow QR sandbox). Net RM ${(pledgeRm * 0.9965).toFixed(2)} routed to shelter care kitty.`
-      );
-      if (leadTwin && displayedVision) {
-        try {
-          const png = await exportSupporterCollectorCard({
-            imageDataUrl: enhancedImageUrl || activeImageUrl,
-            twin: leadTwin,
-            vision: displayedVision,
-            pledgeRm,
-          });
-          setCardUrl(png);
-        } catch {
-          // ignore canvas export issue
+    onOpenCheckout(
+      {
+        type: "supporter_pass",
+        title: "PawStudio Supporter Pass (DuitNow QR Sandbox)",
+        titleBm: "Pas Penyokong PawStudio (Simulasi DuitNow QR)",
+        petName: leadTwin ? `Twin ${leadTwin.archetypeName}` : "Shelter Studio Supporter",
+        defaultStateName: leadTwin?.stateName ?? "Selangor",
+        defaultRm: pledgeRm,
+      },
+      async (entry) => {
+        setSupporterUnlocked(true);
+        setPledgeStatus(
+          lang === "bm"
+            ? `Pas Penyokong RM ${entry.grossRm.toFixed(2)} direkodkan (${entry.paymentRail}). RM ${entry.netShelterRm.toFixed(2)} bersih ke dana perubatan haiwan.`
+            : `Supporter Pass RM ${entry.grossRm.toFixed(2)} recorded via ${entry.paymentRail}. Net RM ${entry.netShelterRm.toFixed(2)} routed to shelter care kitty.`
+        );
+        if (leadTwin && displayedVision) {
+          try {
+            const png = await exportSupporterCollectorCard({
+              imageDataUrl: enhancedImageUrl || activeImageUrl,
+              twin: leadTwin,
+              vision: displayedVision,
+              pledgeRm: entry.grossRm,
+            });
+            setCardUrl(png);
+          } catch {
+            // ignore canvas export issue
+          }
         }
       }
-    }
+    );
   };
 
   return (
