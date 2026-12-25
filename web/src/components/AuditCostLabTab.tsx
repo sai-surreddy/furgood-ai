@@ -431,9 +431,9 @@ export default function AuditCostLabTab({
                   ${vpsMonthlyUsd}/mo
                 </div>
               </div>
-              <div className="rounded-lg bg-emerald-50 p-2.5 border border-emerald-300">
-                <div className="text-[10px] text-emerald-800">FurGood: Edge ONNX</div>
-                <div className="mt-1 text-base font-extrabold text-emerald-900">
+              <div className="rounded-lg bg-gradient-to-br from-[#0F2F28] to-[#11453C] p-2.5 border border-amber-200/40 shadow-sm text-white">
+                <div className="text-[10px] text-teal-200">FurGood: Edge ONNX</div>
+                <div className="mt-1 text-base font-extrabold text-[#FDE68A]">
                   ${edgeMonthlyUsd.toFixed(2)}/mo
                 </div>
               </div>

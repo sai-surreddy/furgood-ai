@@ -147,20 +147,20 @@ export default function PetFinderSandboxPage() {
       </header>
 
       <main className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
-        <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50/90 via-white to-amber-50/80 p-4 sm:flex-row sm:items-center">
+        <div className="fg-hero-dark mb-6 flex flex-col justify-between gap-3 p-5 text-white sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
-            <Code2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-            <div className="text-xs text-[#374151]">
-              <strong className="text-[#0F2F28]">Drop-In Integration Proof (&lt;10 KB, $0 Server Calls):</strong>{" "}
+            <Code2 className="mt-0.5 h-5 w-5 shrink-0 text-[#FDE68A]" />
+            <div className="text-xs text-teal-100/90 leading-relaxed">
+              <strong className="text-white">Drop-In Integration Proof (&lt;10 KB, $0 Server Calls):</strong>{" "}
               Each synthetic PetFinder card embeds a single{" "}
-              <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#0F2F28] border border-stone-200">
+              <code className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[11px] text-[#FDE68A] border border-amber-200/30">
                 div.furgood-widget
               </code>{" "}
               element. Click any <strong>Sponsor RM 15 Care</strong> button inside a Shadow DOM card to persist a live verified receipt via HMAC cookie + edge ledger.
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 font-mono text-[11px] font-bold text-[#0F2F28] border border-[#E6DFD2]">
-            <Sparkles className="h-3.5 w-3.5 text-amber-600" />6 Synthetic Cohorts
+          <span className="fg-dark-tile inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold text-[#FDE68A]">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />6 Synthetic Cohorts
           </span>
         </div>
 

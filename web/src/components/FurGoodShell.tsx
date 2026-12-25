@@ -461,7 +461,7 @@ export default function FurGoodShell() {
           </div>
 
           {/* 4 Main Hub Tabs (Desktop / Tablet) */}
-          <nav className="mt-2.5 hidden gap-1.5 overflow-x-auto pb-0.5 md:flex">
+          <nav className="mt-2.5 hidden gap-2 overflow-x-auto pb-0.5 md:flex">
             {navTabs.map((t) => {
               const active = activeTab === t.id;
               return (
@@ -469,10 +469,10 @@ export default function FurGoodShell() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                     active
-                      ? "bg-[#0F2F28] text-[#FDE68A] shadow-sm"
-                      : "bg-[#F2EAE0]/90 text-[#0F2F28] hover:bg-[#E7DEC9]"
+                      ? "bg-gradient-to-r from-[#0F2F28] to-[#11453C] text-[#FDE68A] shadow-md ring-1 ring-amber-200/35"
+                      : "border border-[#E6DFD2]/90 bg-white/80 text-[#0F2F28] hover:border-[#0D9488]/40 hover:bg-[#F5EFE6]"
                   }`}
                 >
                   {t.icon}
@@ -486,7 +486,7 @@ export default function FurGoodShell() {
 
       {/* Compact Editorial Proof Ribbon */}
       <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6DFD2] bg-white/75 px-4 py-2 text-[11px] shadow-xs backdrop-blur-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D8CEBD] bg-gradient-to-r from-[#FFFDF9] via-white to-[#F2FBF9] px-4 py-2.5 text-[11px] shadow-xs backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#374151]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F2F28]">
               <Sparkles className="h-3.5 w-3.5 text-amber-600" />

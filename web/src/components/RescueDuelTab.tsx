@@ -444,16 +444,16 @@ export default function RescueDuelTab({
             Real-time audit trail showing payment rail fees vs net RM reaching shelter medical pools.
           </p>
           {ledgerSummary && (
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg border border-[#E6DFD2] bg-[#FFFBF4] px-2.5 py-2">
-                <div className="text-[10px] text-[#6B7280]">Net Pool ({ledgerSummary.count} gifts)</div>
-                <div className="font-mono font-extrabold text-[#0F2F28]">
+            <div className="fg-hero-dark mt-3 grid grid-cols-2 gap-2.5 p-3 text-xs text-white">
+              <div className="fg-dark-tile rounded-xl px-3 py-2.5">
+                <div className="text-[10px] text-teal-200">Net Pool ({ledgerSummary.count} gifts)</div>
+                <div className="mt-0.5 font-mono text-base font-extrabold text-[#FDE68A] tabular-nums">
                   RM {ledgerSummary.totalNetRm.toFixed(2)}
                 </div>
               </div>
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-2">
-                <div className="text-[10px] text-[#6B7280]">Saved vs Card Fees</div>
-                <div className="font-mono font-extrabold text-amber-900">
+              <div className="fg-dark-tile rounded-xl px-3 py-2.5">
+                <div className="text-[10px] text-teal-200">Saved vs Card Fees</div>
+                <div className="mt-0.5 font-mono text-base font-extrabold text-emerald-300 tabular-nums">
                   +RM {ledgerSummary.totalFeesSavedVsCardRm.toFixed(2)}
                 </div>
               </div>

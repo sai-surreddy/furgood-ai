@@ -233,69 +233,112 @@ export default function StudioTwinTab({
 
   return (
     <div className="space-y-6">
-      {/* Sample Selector & Upload Bar */}
-      <div className="fg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            <img
-              src="/furgood_hero.jpg"
-              alt="FurGood AI Malaysian rescue dog and cat"
-              className="hidden h-16 w-28 shrink-0 rounded-xl border border-[#E6DFD2] object-cover xl:block"
-            />
-            <div>
-              <h2 className="font-display text-xl font-bold text-[#0F2F28]">
-                {lang === "bm"
-                  ? "Studio Foto AI & Padanan Kembar Perlindungan"
-                  : "Free AI Photo Studio & Shelter Twin Matcher"}
-              </h2>
-              <p className="text-sm text-[#4B5563]">
-                {lang === "bm"
-                  ? "Infrens ONNX WebAssembly 100% dalam pelayar anda — kos pelayan $0.00/bln."
-                  : "Every pixel runs locally in browser ONNX WebAssembly — zero image uploads to servers, $0.00 inference cost."}
-              </p>
+      {/* Sanctuary Studio Showcase Banner & Sample Strip */}
+      <div className="space-y-4">
+        <div className="fg-hero-dark p-5 sm:p-6 text-white">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-2xl border border-amber-200/35 shadow-lg sm:w-44">
+                <img
+                  src="/furgood_hero.jpg"
+                  alt="FurGood AI Malaysian rescue dog and cat"
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/70 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wide text-[#FDE68A] backdrop-blur-xs">
+                  MALAYSIA RESCUE AI
+                </span>
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
+                  <Sparkles className="h-3 w-3 text-[#FDE68A]" />
+                  <span>EDGE ONNX VISION · PRIVACY-FIRST</span>
+                </div>
+                <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white">
+                  {lang === "bm"
+                    ? "Studio Foto AI & Padanan Kembar Perlindungan"
+                    : "Free AI Photo Studio & Shelter Twin Matcher"}
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs sm:text-sm text-teal-100/90">
+                  {lang === "bm"
+                    ? "Infrens ONNX WebAssembly 100% dalam pelayar anda — kos pelayan $0.00/bln."
+                    : "Every pixel runs locally in browser ONNX WebAssembly — zero image uploads to servers, $0.00 inference cost."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2 font-mono text-[10px]">
+                  <span className="fg-dark-tile rounded-lg px-2.5 py-1 text-[#FDE68A]">
+                    27.99% wait &gt;100d
+                  </span>
+                  <span className="fg-dark-tile rounded-lg px-2.5 py-1 text-emerald-200">
+                    92.9% solo rescuers (&le;5 pets)
+                  </span>
+                  <span className="fg-dark-tile rounded-lg px-2.5 py-1 text-teal-100">
+                    8.24 MB FP16W · $0/mo
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-stretch sm:items-end gap-2">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FDE68A] to-[#FBBF24] px-5 py-3 text-sm font-extrabold text-[#0F2F28] shadow-lg transition hover:brightness-105 active:scale-[0.99]">
+                <Upload className="h-4 w-4" />
+                <span>{lang === "bm" ? "Muat Naik Foto Haiwan" : "Upload Custom Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+              <span className="text-[11px] font-mono text-teal-200/80 text-center sm:text-right">
+                Auto-verified via 3-Layer Pet Manifold
+              </span>
             </div>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0F2F28] px-4 py-2.5 text-sm font-semibold text-[#FDE68A] transition hover:bg-[#164238]">
-            <Upload className="h-4 w-4" />
-            <span>{lang === "bm" ? "Muat Naik Foto Haiwan" : "Upload Custom Photo"}</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-          </label>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {SAMPLE_SCENARIOS.map((s) => {
-            const active = activeSampleId === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onSelectSample(s.id)}
-                className={`group overflow-hidden rounded-xl border text-left transition ${
-                  active
-                    ? "border-[#0D9488] bg-teal-50/70 ring-2 ring-[#0D9488]"
-                    : "border-[#E6DFD2] bg-white hover:border-[#0D9488]/60"
-                }`}
-              >
-                <div className="relative h-20 w-full overflow-hidden bg-stone-100">
-                  <img
-                    src={s.src}
-                    alt={s.label}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-2">
-                  <div className="truncate text-xs font-bold text-[#0F2F28]">
-                    {lang === "bm" ? s.labelBm : s.label}
+        <div className="fg-card p-3.5 sm:p-4">
+          <div className="mb-2.5 flex items-center justify-between text-xs">
+            <span className="font-bold uppercase tracking-wider text-[#6B7280]">
+              {lang === "bm" ? "6 Senario Sampel Perlindungan" : "6 Curated Shelter Portraits (Click to Inspect)"}
+            </span>
+            <span className="hidden font-mono text-[11px] text-[#0D9488] sm:inline">
+              Synthetic rescue cohorts · Zero raw rows exposed
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {SAMPLE_SCENARIOS.map((s) => {
+              const active = activeSampleId === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => onSelectSample(s.id)}
+                  className={`group relative overflow-hidden rounded-xl border text-left transition duration-200 ${
+                    active
+                      ? "border-[#0D9488] bg-teal-50/80 ring-2 ring-[#0D9488] shadow-md"
+                      : "border-[#E6DFD2] bg-white hover:-translate-y-0.5 hover:border-[#0D9488]/60 hover:shadow-sm"
+                  }`}
+                >
+                  <div className="relative h-24 w-full overflow-hidden bg-stone-100">
+                    <img
+                      src={s.src}
+                      alt={s.label}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                    {active && (
+                      <span className="absolute right-1.5 top-1.5 rounded-full bg-[#0F2F28]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#FDE68A]">
+                        ACTIVE
+                      </span>
+                    )}
                   </div>
-                </div>
-              </button>
-            );
-          })}
+                  <div className="p-2">
+                    <div className="truncate text-xs font-bold text-[#0F2F28]">
+                      {lang === "bm" ? s.labelBm : s.label}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -357,7 +400,7 @@ export default function StudioTwinTab({
 
           {/* Before / After Viewport (Direct Pointer-Draggable Split Curtain) */}
           <div
-            className="relative h-80 w-full select-none overflow-hidden rounded-xl border border-[#D6CFC2] bg-stone-900 sm:h-96"
+            className="fg-viewport-stage relative h-80 w-full select-none overflow-hidden rounded-2xl border border-[#283548] sm:h-96"
             style={{ touchAction: activePreset !== "original" ? "none" : "auto", cursor: activePreset !== "original" ? "ew-resize" : "default" }}
             onPointerDown={(e) => {
               if (activePreset === "original") return;
@@ -629,13 +672,22 @@ export default function StudioTwinTab({
                   Matched via 64-D visual centroid similarity across anonymized PetFinder cohorts (zero raw rows exposed).
                 </p>
                 <div className="mt-3 space-y-2.5">
-                  {twins.map((tw) => (
+                  {twins.map((tw, idx) => (
                     <div
                       key={tw.clusterId}
-                      className="rounded-xl border border-[#E6DFD2] bg-[#FFFBF4] p-3"
+                      className={`rounded-xl border p-3 transition ${
+                        idx === 0
+                          ? "border-amber-300 bg-gradient-to-br from-[#FFFBEB] via-[#FFFDF7] to-teal-50/50 shadow-xs"
+                          : "border-[#E6DFD2] bg-[#FFFBF4]"
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-sm text-[#0F2F28]">
+                          {idx === 0 && (
+                            <span className="mr-1.5 inline-block rounded bg-[#0F2F28] px-1.5 py-0.5 font-mono text-[9px] text-[#FDE68A] align-middle">
+                              #1 TWIN
+                            </span>
+                          )}
                           {tw.archetypeName} · {tw.breedLabel}
                         </span>
                         <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-[11px] font-bold text-teal-900">

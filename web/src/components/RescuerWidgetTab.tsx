@@ -528,25 +528,25 @@ export default function RescuerWidgetTab({
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              <div className="rounded-xl bg-[#FFFBF4] p-3 border border-[#E6DFD2]">
-                <div className="text-[11px] font-semibold text-[#6B7280]">Calibrated P(&gt;100d)</div>
-                <div className="font-mono text-2xl font-extrabold text-[#0F2F28]">
+            <div className="fg-hero-dark mt-4 grid grid-cols-3 gap-3 p-3.5 text-white">
+              <div className="fg-dark-tile rounded-xl p-3">
+                <div className="text-[11px] font-semibold text-teal-200">Calibrated P(&gt;100d)</div>
+                <div className="mt-0.5 font-mono text-2xl font-extrabold text-[#FDE68A] tabular-nums">
                   {(risk.pLongStayCalibrated * 100).toFixed(1)}%
                 </div>
               </div>
-              <div className="rounded-xl bg-[#FFFBF4] p-3 border border-[#E6DFD2]">
-                <div className="text-[11px] font-semibold text-[#6B7280]">Est. Wait (Weibull)</div>
-                <div className="font-mono text-2xl font-extrabold text-[#0F2F28]">
+              <div className="fg-dark-tile rounded-xl p-3">
+                <div className="text-[11px] font-semibold text-teal-200">Est. Wait (Weibull)</div>
+                <div className="mt-0.5 font-mono text-2xl font-extrabold text-white tabular-nums">
                   {risk.expectedDaysUncapped}d
                 </div>
               </div>
-              <div className="rounded-xl bg-[#FFFBF4] p-3 border border-[#E6DFD2]">
-                <div className="text-[11px] font-semibold text-[#6B7280]">Care + Vet Need</div>
-                <div className="font-mono text-2xl font-extrabold text-[#0F2F28]">
+              <div className="fg-dark-tile rounded-xl p-3">
+                <div className="text-[11px] font-semibold text-teal-200">Care + Vet Need</div>
+                <div className="mt-0.5 font-mono text-2xl font-extrabold text-emerald-300 tabular-nums">
                   RM {risk.estimatedCareCostRm}
                 </div>
-                <div className="text-[10px] text-amber-800">Vet gap ~RM {risk.vetDeficitRm}</div>
+                <div className="text-[10px] text-amber-200/90">Vet gap ~RM {risk.vetDeficitRm}</div>
               </div>
             </div>
 
