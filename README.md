@@ -15,13 +15,13 @@
 1. **Client-Side Multi-Task Vision ONNX (`<10 MB` FP16W MobileNetV3-Large):**
    - Knowledge-distilled on Kaggle Dual Tesla T4 GPUs from 5-fold `ConvNeXt-Tiny` + `Swin-Tiny` ensembles across `9,912` Pawpularity images (grouped by 64-bit dHash duplicate clusters) + `14,600+` PetFinder cover photos for species classification (`Dog vs Cat`).
    - Runs 100% inside the browser via `onnxruntime-web` WASM SIMD at `$0.00 / 1,000 MAU` server GPU cost.
-2. **Browser-Native Multimodal LightGBM & Calibration:**
-   - Pure JavaScript exact decision-tree evaluator running in browser over tabular metadata, EN/BM/CJK text features, Canvas-10 photo quality signals, live ONNX Pawpularity/12 visual flags, and 16 visual PCA components.
-   - Validated via strict zero-overlap `RescuerID`-grouped 5-fold CV (`5,595` train rescuers / `1,518` test rescuers) with monotone Platt + Isotonic calibration and verified `< 1e-6` Python-vs-JS prediction parity.
-3. **Community Engagement & Drop-In PetFinder.my Integration:**
-   - **Pet Studio & Shelter Twins:** Guarded HTML5 Canvas photo enhancement, privacy-preserving 180-cluster cosine Twin Matcher, and optional **Supporter Pass** (`Multi-Photo A/B Ranker` + Collector Card PNG).
-   - **Daily Rescue Duel:** Gamified 5-round daily challenge with streak sharing and **Layer-4 BotGuard** sponsor pool verification.
-   - **15-Second Solo-Rescuer Triage & `/widget.js`:** Zero-CRM workflow with age-stratified confounding warnings, 1080×1350 WhatsApp/IG Rescue Poster generator, State-Equity Knapsack allocator, and `<10 KB` Shadow-DOM embed script.
+2. **Browser-Native Multimodal & 5-Class Ordinal LightGBM:**
+   - Pure JavaScript exact decision-tree evaluator running in browser over tabular metadata, 320-term EN/BM Text Ridge signals, Canvas-10 photo quality signals, live ONNX Pawpularity/12 visual flags, and 16 visual PCA components, paired with 3 cumulative ordinal LightGBM stages (`Same Day`, `1–7d`, `8–30d`, `31–90d`, `>100d`).
+   - Validated via strict zero-overlap `RescuerID`-grouped 5-fold CV (`5,595` train rescuers / `1,518` test rescuers) with monotone Platt + Isotonic calibration and verified **`9.80e-7` (50/50)** Python-vs-JS prediction parity (`0` tie divergences).
+3. **Community Engagement, Durable Fundraising & PetFinder.my Integration:**
+   - **Pet Studio & Shelter Twins:** Guarded HTML5 Canvas photo enhancement, privacy-preserving 180-cluster cosine Twin Matcher, and optional **Supporter Pass** routed through an interactive **DuitNow QR (`0.35%`) / FPX (`RM 1.00`)** sandbox checkout modal persisted to **$0/mo Vercel Blob (`sin1`)** storage.
+   - **Daily Rescue Duel:** Gamified 5-round daily challenge with streak sharing and **Layer-4 BotGuard** sponsor pool verification over the transparent Vercel Blob community ledger.
+   - **15-Second Solo-Rescuer Triage & `/widget.js`:** Zero-CRM workflow with live 320-term EN/BM story coach pills, age-stratified confounding warnings, 1080×1350 WhatsApp/IG Rescue Poster generator, State-Equity Knapsack allocator, and `<10 KB` Shadow-DOM embed script.
 4. **4-Layer Anti-Abuse Defense:**
    - Client Entropy/Laplacian blank-blur rejection, 64-bit dHash duplicate clustering, 64-D Pet Manifold OOD cosine gate, and Layer-4 Behavioral/Bipartite Graph BotGuard tested against headless click-farms, stealth timing-mimic Sybils, and viral human surges.
 

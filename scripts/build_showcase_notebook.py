@@ -25,7 +25,7 @@ def build_notebook():
 This public notebook verifies end-to-end against raw `/kaggle/input/competitions/petfinder-ai-fur-good`:
 1. **Strict Zero-Leakage Validation:** Exact `RescuerID`-grouped 5-fold split (`0` overlap between train `5,595` rescuers and test `1,518` rescuers) contrasted against leaky random `StratifiedKFold` inflation.
 2. **Multi-Backbone Deep Vision + Client-Side ONNX (`<9 MB` FP16W):** Benchmarks 5-fold `ConvNeXt-Tiny` + `Swin-Tiny` teachers and knowledge-distilled `MobileNetV3-Large` student (`Pawpularity` + `12 visual flags` + `Species Dog/Cat` + `64-d embedding`), verified inside ONNX Runtime.
-3. **Browser-Native Multimodal LightGBM & Calibration:** Fuses zero-history tabular/EN-BM-CJK text signals with live browser ONNX features & 16 visual PCs (`ECE = 0.00770` via out-of-fold monotone Platt + Isotonic calibration), plus 50 Python-vs-JS deterministic parity checks (`max_abs_diff = 8.30e-7` across 49/50 non-tie vectors).
+3. **Browser-Native Multimodal & 5-Class Ordinal LightGBM:** Fuses zero-history tabular/EN-BM-CJK text signals with live browser ONNX features, 16 visual PCs (`ECE = 0.00860`), and 3 cumulative ordinal survival cutoffs (`5-class LogLoss = 1.35594`, `QWK = 0.2763`), plus 50 Python-vs-JS parity checks (`max_abs_diff = 9.80e-7`, 0 ties).
 4. **Simpson's Paradox Confounding Audit:** Proves mathematically why unstratified raw data reverses sterilization wait-time outcomes (`53%` listings are babies `<=3m`).
 5. **70-Day Disjoint Account-Device Bipartite Anti-Sybil & Unit Economics (`$0.00` AI Cost/1k MAU):** Compares Cloud VLM API vs Micro-VPS vs Client WASM Edge + DuitNow QR vs FPX crossover (`RM 285.71`).
 6. **Official FAQ #772118 Fresh-Data Retrain Compliance:** Reproduces full 5-fold LightGBM retraining on pure CPU in **`<15s`**."""
@@ -180,14 +180,14 @@ Training on Kaggle 2x Tesla T4 (`saisurreddy/furgood-ai-multimodal-gpu-training`
 
 | Stage / Architecture | Target Runtime | Key Validation Metric |
 | :--- | :--- | :--- |
-| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | Server Teacher | `18.5153` RMSE, `0.4037` Spearman, `0.7493` 12-Flag AUC |
-| `Swin-Tiny` (`patch4_window7_224`) | Server Teacher | `18.4092` RMSE, `0.3992` Spearman, `0.7458` 12-Flag AUC |
-| **Teacher Ensemble** | Server Teacher | **`18.1151` RMSE, `0.4344` Spearman** |
-| **Distilled `MobileNetV3-Large` ONNX** | **Browser Edge (`$0/mo`)** | `18.9584` RMSE, `0.7624` Flag AUC, `98.43%` Species Acc (`0.9985` AUC), **`8.24 MB` FP16W** (`7.27 ms` CPU) |
+| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | Server Teacher | `18.5583` RMSE, `0.3978` Spearman, `0.7737` 12-Flag AUC |
+| `Swin-Tiny` (`patch4_window7_224`) | Server Teacher | `18.4097` RMSE, `0.4028` Spearman, `0.7507` 12-Flag AUC |
+| **Teacher Ensemble** | Server Teacher | **`18.1234` RMSE, `0.4279` Spearman** |
+| **Distilled `MobileNetV3-Large` ONNX** | **Browser Edge (`$0/mo`)** | `18.6706` RMSE, `0.3697` Spearman, `0.7584` Flag AUC, **`98.54%` Species (`0.9985` AUC), `8.24 MB` FP16W** (`11.61 ms` CPU) |
 | Embed Pill Logistic (7 features) | `/widget.js` (`<10 KB`) | `0.68010` OOF ROC-AUC |
 | Zero-History Tabular + EN/BM/CJK LightGBM | Browser tabular | `0.75020` OOF ROC-AUC |
-| **Browser Multimodal (ONNX + Text Ridge + 16 Visual PCs + LightGBM)** | **Deployed Edge** | **`0.76835` OOF ROC-AUC (`+0.01818` vs tabular, `p=0.00125`), `ECE-10 = 0.00770`, Python parity `0.0`** |
-| **Server Full Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **`0.77579` OOF ROC-AUC, `ECE-10 = 0.00808`, Brier `0.16219`** |
+| **Browser Multimodal + 5-Class Ordinal LightGBM** | **Deployed Edge** | **`0.76827` ROC-AUC (`+0.01807` vs tab, `p=0.00125`), `ECE = 0.00860`, `LogLoss = 1.35594`, `QWK = 0.2763`, `9.80e-7` 50/50 JS parity** |
+| **Server Full Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **`0.77601` OOF ROC-AUC, `ECE-10 = 0.00658`, Brier `0.16196`** |
 | 70-Day Account-Device Bipartite Anti-Sybil Ensemble | Edge + `/api/ledger` | **`1.0000` ROC-AUC / PR-AUC, `0.0%` Viral Surge False Blocks (`90.97%` naive rate)** |"""
         )
     )

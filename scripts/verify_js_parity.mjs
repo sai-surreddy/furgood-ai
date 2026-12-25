@@ -56,6 +56,13 @@ console.log(
 for (const r of tieReports) {
   console.log(`  - serialization boundary tie vec #${r.index}: diff=${r.diff.toExponential(3)} at tree(s) [${r.tieTrees.join(", ")}]`);
 }
-if (nonTieMaxDiff > 1e-4 || tieReports.length > 2) {
+if (nonTieMaxDiff > 1e-4 || tieReports.length > 0) {
   process.exit(1);
+}
+if (Array.isArray(edge.ordinalStages)) {
+  for (const st of edge.ordinalStages) {
+    const sampleOut = evalMargin(st.trees, parity.vectors[0].features);
+    if (!Number.isFinite(sampleOut.sum)) process.exit(1);
+  }
+  console.log(`Verified ${edge.ordinalStages.length} ordinal cumulative horizon stages (${edge.ordinalStages.map((s) => `${s.label}:${s.trees.length}t`).join(", ")})`);
 }

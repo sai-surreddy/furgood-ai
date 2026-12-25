@@ -24,11 +24,20 @@ export interface LgbTree {
   tree_structure: LgbTreeNode;
 }
 
+export interface OrdinalStageSpec {
+  cutoff: number;
+  label: string;
+  plattCoef: number;
+  plattIntercept: number;
+  trees: LgbTree[];
+}
+
 export interface EdgeAdoptionModelBundle {
   version: string;
   featureNames: string[];
   nFeatures: number;
   trees: LgbTree[];
+  ordinalStages?: OrdinalStageSpec[];
   visualPca: {
     mean: number[];
     components: number[][]; // 16 x 64
@@ -341,11 +350,56 @@ export function buildAdoptionFeatureMap(
   return featMap;
 }
 
-function estimateSurvivalBuckets(pLongStay: number, isDog: boolean): {
+function estimateSurvivalBuckets(
+  pLongStay: number,
+  isDog: boolean,
+  xVec: number[] | null,
+  bundle: EdgeAdoptionModelBundle | null
+): {
   probs5: [number, number, number, number, number];
   expectedDays: number;
 } {
-  // Smooth empirical PetFinder survival distribution conditioned on pLongStay (Bucket 4 = >100d)
+  const condTailDays = bundle?.weibull?.all?.condMeanGt100 ?? 222.1;
+  const stages = bundle?.ordinalStages;
+
+  if (stages && stages.length >= 3 && xVec) {
+    const cutMap: Record<number, number> = {};
+    for (const st of stages) {
+      const z = evalLgbRawMargin(st.trees, xVec);
+      cutMap[st.cutoff] = sigmoid(st.plattCoef * z + st.plattIntercept);
+    }
+    const c4 = Math.max(0.0001, Math.min(0.9999, pLongStay));
+    const c3 = Math.max(c4, cutMap[3] ?? c4);
+    const c2 = Math.max(c3, cutMap[2] ?? c3);
+    const c1 = Math.max(c2, cutMap[1] ?? c2);
+    const raw = [
+      Math.max(0.0001, 1 - c1),
+      Math.max(0.0001, c1 - c2),
+      Math.max(0.0001, c2 - c3),
+      Math.max(0.0001, c3 - c4),
+      Math.max(0.0001, c4),
+    ];
+    const sum = raw.reduce((a, b) => a + b, 0);
+    const probs5: [number, number, number, number, number] = [
+      Number((raw[0] / sum).toFixed(4)),
+      Number((raw[1] / sum).toFixed(4)),
+      Number((raw[2] / sum).toFixed(4)),
+      Number((raw[3] / sum).toFixed(4)),
+      Number((raw[4] / sum).toFixed(4)),
+    ];
+    const expectedDays = Number(
+      (
+        probs5[0] * 0.5 +
+        probs5[1] * 4.0 +
+        probs5[2] * 19.0 +
+        probs5[3] * 60.0 +
+        probs5[4] * condTailDays
+      ).toFixed(1)
+    );
+    return { probs5, expectedDays };
+  }
+
+  // Fallback empirical PetFinder survival distribution conditioned on pLongStay (Bucket 4 = >100d)
   const tail = Math.max(0.03, Math.min(0.92, pLongStay));
   const rem = 1 - tail;
   const fastRatio = isDog ? 0.36 : 0.44;
@@ -360,14 +414,13 @@ function estimateSurvivalBuckets(pLongStay: number, isDog: boolean): {
     Number(p3.toFixed(4)),
     Number(tail.toFixed(4)),
   ];
-  // Bucket midpoints [0.5, 4, 19, 60, 222.1] (Right-censored Weibull cap 365 conditional tail = 222.1d)
   const expectedDays = Number(
     (
       p0 * 0.5 +
       p1 * 4.0 +
       p2 * 19.0 +
       p3 * 60.0 +
-      tail * 222.1
+      tail * condTailDays
     ).toFixed(1)
   );
   return { probs5, expectedDays };
@@ -384,9 +437,10 @@ export function evaluateAdoptionRisk(
   let rawMargin = 0;
   let pRaw = 0.28;
   let pCal = 0.28;
+  let xVec: number[] | null = null;
 
   if (bundle && bundle.trees && bundle.trees.length > 0) {
-    const xVec = bundle.featureNames.map((name) => f[name] ?? 0);
+    xVec = bundle.featureNames.map((name) => f[name] ?? 0);
     rawMargin = evalLgbRawMargin(bundle.trees, xVec);
     pRaw = sigmoid(rawMargin);
     pCal = applyMonotoneCalibrator(rawMargin, bundle.calibrator);
@@ -422,7 +476,7 @@ export function evaluateAdoptionRisk(
   const tier: AdoptionRiskResult["riskTier"] =
     pCal >= 0.45 ? "CRITICAL" : pCal >= 0.30 ? "HIGH" : pCal >= 0.18 ? "MODERATE" : "LOW";
 
-  const surv = estimateSurvivalBuckets(pCal, pet.species === "dog");
+  const surv = estimateSurvivalBuckets(pCal, pet.species === "dog", xVec, bundle);
 
   // Compute exact marginal feature-group attributions against neutral benchmark cohort (<0.8ms)
   const featureDrivers = computeFeatureDrivers(

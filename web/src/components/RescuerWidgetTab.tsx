@@ -540,7 +540,11 @@ export default function RescuerWidgetTab({
             {/* 5-Bucket Survival Probability Bars */}
             <div className="mt-4">
               <div className="flex items-center justify-between text-xs font-semibold text-[#4B5563]">
-                <span>Ordinal Adoption Speed Forecast (Weibull Trajectory)</span>
+                <span>
+                  {edgeBundle?.ordinalStages?.length
+                    ? "5-Class Ordinal Survival Forecast (Trained Multi-Cutoff LightGBM)"
+                    : "Ordinal Adoption Speed Forecast (Weibull Trajectory)"}
+                </span>
                 <span className="font-mono text-[10px] text-[#0D9488]">Sum = 100%</span>
               </div>
               <div className="mt-2 grid grid-cols-5 gap-1.5 text-center">

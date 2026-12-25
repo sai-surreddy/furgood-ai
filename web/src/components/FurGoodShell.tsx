@@ -171,10 +171,10 @@ export default function FurGoodShell() {
     }, 2500);
 
     Promise.allSettled([
-      fetch("/models/edge_adoption_model.json?v=v4").then((r) => (r.ok ? r.json() : null)),
-      fetch("/models/shelter_twins_index.json?v=v4").then((r) => (r.ok ? r.json() : null)),
-      fetch("/models/anti_abuse_manifold.json?v=v4").then((r) => (r.ok ? r.json() : null)),
-      fetch("/models/metrics.json?v=v4").then((r) => (r.ok ? r.json() : null)),
+      fetch("/models/edge_adoption_model.json?v=v5").then((r) => (r.ok ? r.json() : null)),
+      fetch("/models/shelter_twins_index.json?v=v5").then((r) => (r.ok ? r.json() : null)),
+      fetch("/models/anti_abuse_manifold.json?v=v5").then((r) => (r.ok ? r.json() : null)),
+      fetch("/models/metrics.json?v=v5").then((r) => (r.ok ? r.json() : null)),
     ]).then(([edgeR, twinsR, antiR, metR]) => {
       if (edgeR.status === "fulfilled" && edgeR.value) {
         setEdgeBundle(edgeR.value as EdgeAdoptionModelBundle);
@@ -483,8 +483,8 @@ export default function FurGoodShell() {
           <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
             <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-900 border border-emerald-200">
               {metricsJson?.adoptionAblationLadder?.[3]
-                ? `Edge AUC ${metricsJson.adoptionAblationLadder[3].oofAuc.toFixed(4)} · ECE ${(metricsJson.adoptionAblationLadder[3].ece10 ?? 0.0077).toFixed(4)}`
-                : "Edge AUC 0.7683 · ECE 0.0077"}
+                ? `Edge AUC ${metricsJson.adoptionAblationLadder[3].oofAuc.toFixed(4)} · ECE ${(metricsJson.adoptionAblationLadder[3].ece10 ?? 0.0086).toFixed(4)}`
+                : "Edge AUC 0.7683 · ECE 0.0086"}
             </span>
             {ledgerSummary?.blobActive && (
               <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-900 border border-teal-200">

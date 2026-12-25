@@ -76,6 +76,13 @@ export interface MetricsJson {
   };
   faq772118CpuRetrainSec: number;
   treeParityMaxAbsDiff: number;
+  ordinalHorizonBenchmark?: {
+    qwkOOF: number;
+    multiClassLogLossOOF: number;
+    heuristicBaselineLogLoss: number;
+    logLossGain: number;
+    cutoffsAuc: { ge1?: number; ge2?: number; ge3?: number; eq4?: number };
+  };
   topFeatureImportances: { feature: string; gain: number }[];
   subgroupParity: {
     cohort: string;
@@ -520,7 +527,7 @@ export default function AuditCostLabTab({
                 </div>
               </div>
               <div className="mt-3 text-[11px] font-mono text-[#4B5563]">
-                ORT vs PyTorch max diff: {metrics.visionBenchmarks.onnxStudentExport.ort_vs_pytorch_max_abs_diff} · FAQ #772118 CPU Retrain: {metrics.faq772118CpuRetrainSec}s · Python Export Diff: {metrics.treeParityMaxAbsDiff} (JS 49/50 non-tie: 8.30e-7)
+                ORT vs PyTorch max diff: {metrics.visionBenchmarks.onnxStudentExport.ort_vs_pytorch_max_abs_diff} · FAQ #772118 CPU Retrain: {metrics.faq772118CpuRetrainSec}s · JS 50/50 Parity Diff: {metrics.treeParityMaxAbsDiff}
               </div>
             </div>
 
@@ -560,6 +567,36 @@ export default function AuditCostLabTab({
                 {metrics.bootstrapTests.browserMultimodalVsTabular.ci95High}], p=
                 {metrics.bootstrapTests.browserMultimodalVsTabular.pOneSided})
               </div>
+              {metrics.ordinalHorizonBenchmark && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+                  <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-2">
+                    <div className="text-[10px] text-[#4B5563]">5-Class OOF QWK</div>
+                    <div className="font-mono font-extrabold text-[#0F2F28]">
+                      {metrics.ordinalHorizonBenchmark.qwkOOF}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-2">
+                    <div className="text-[10px] text-[#4B5563]">Ordinal 5-Class LogLoss</div>
+                    <div className="font-mono font-extrabold text-[#0F2F28]">
+                      {metrics.ordinalHorizonBenchmark.multiClassLogLossOOF}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2">
+                    <div className="text-[10px] text-[#4B5563]">LogLoss Gain vs Heuristic</div>
+                    <div className="font-mono font-extrabold text-emerald-800">
+                      -{metrics.ordinalHorizonBenchmark.logLossGain}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-[#E6DFD2] bg-[#FFFBF4] p-2">
+                    <div className="text-[10px] text-[#4B5563]">Cutoff AUCs (&ge;1 / &ge;2 / &ge;3)</div>
+                    <div className="font-mono text-[10px] font-bold text-[#0F2F28]">
+                      {metrics.ordinalHorizonBenchmark.cutoffsAuc.ge1?.toFixed(3)} /{" "}
+                      {metrics.ordinalHorizonBenchmark.cutoffsAuc.ge2?.toFixed(3)} /{" "}
+                      {metrics.ordinalHorizonBenchmark.cutoffsAuc.ge3?.toFixed(3)}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

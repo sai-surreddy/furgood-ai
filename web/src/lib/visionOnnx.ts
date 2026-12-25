@@ -49,7 +49,7 @@ async function getOnnxSession(): Promise<{
 
     if (!ortSessionPromise) {
       ortSessionPromise = ort.InferenceSession.create(
-        "/models/furgood_vision_fp16w.onnx?v=v4",
+        "/models/furgood_vision_fp16w.onnx?v=v5",
         {
           executionProviders: ["wasm"],
           graphOptimizationLevel: "all",

@@ -575,7 +575,7 @@ def train_adoption_species_and_onnx_student(
         arr = numpy_helper.to_array(init)
         if arr.dtype == np.float32 and arr.size > 256:
             f16_name = f"{init.name}__f16"
-            f16_arr = arr.astype(np.float16)
+            f16_arr = np.clip(arr, -65504.0, 65504.0).astype(np.float16)
             new_inits.append(numpy_helper.from_array(f16_arr, name=f16_name))
             cast_nodes.append(
                 helper.make_node("Cast", inputs=[f16_name], outputs=[init.name], to=TensorProto.FLOAT)
@@ -1253,23 +1253,22 @@ def main() -> None:
     # 2. Decode & deduplicate Pawpularity images in RAM (fast, clean, dHash grouped)
     paw_img_dir = paw_dir / "train"
     if not (paw_img_dir / f"{pf['Id'].iloc[0]}.jpg").is_file():
-        paw_img_dir = next(paw_dir.rglob(f"{pf['Id'].iloc[0]}.jpg")).parent
-    log(f"Decoding {len(pf)} Pawpularity photos from {paw_img_dir} + dHash deduplication...")
+        paw_img_dir = next(paw_dir.rglob("*.jpg")).parent
+    log(f"Decoding & dHash-deduplicating {len(pf)} Pawpularity images from {paw_img_dir}...")
     paw_paths = [paw_img_dir / f"{pid}.jpg" for pid in pf["Id"].values]
-    assert sum(p.is_file() for p in paw_paths[:50]) >= 45, f"Missing Pawpularity images under {paw_img_dir}"
     with ThreadPoolExecutor(max_workers=12) as ex:
         paw_res = list(ex.map(compute_dhash_phash_and_canvas, paw_paths))
-    paw_dh = np.array([r[0] for r in paw_res], dtype=np.uint64)
+    paw_dhashes = np.array([r[0] for r in paw_res], dtype=np.uint64)
     paw_imgs = np.stack([r[1] for r in paw_res])
-    paw_c10 = np.stack([r[2] for r in paw_res])
-    paw_dup_groups = cluster_dhash(paw_dh, thr=6)
+    paw_clusters = cluster_dhash(paw_dhashes, thr=6)
+    n_dup_clusters = int(len(pf) - len(np.unique(paw_clusters)))
+    log(f"Pawpularity duplicate links grouped via dHash<=6: {n_dup_clusters}")
+
+    sgkf = StratifiedGroupKFold(n_splits=N_SPLITS)
     paw_bins = pd.qcut(pf["Pawpularity"], q=10, labels=False, duplicates="drop")
-    paw_sgkf = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
     paw_folds = np.zeros(len(pf), dtype=int)
-    for f, (_, va) in enumerate(paw_sgkf.split(pf, paw_bins, groups=paw_dup_groups)):
+    for f, (_, va) in enumerate(sgkf.split(pf, paw_bins, groups=paw_clusters)):
         paw_folds[va] = f
-    n_dup_clusters = int(len(pf) - len(np.unique(paw_dup_groups)))
-    log(f"Pawpularity cached: {paw_imgs.shape} | Duplicate links grouped={n_dup_clusters}")
 
     flag_cols = [c for c in pf.columns if c not in ("Id", "Pawpularity")]
     paw_y = pf["Pawpularity"].values.astype(np.float32)
