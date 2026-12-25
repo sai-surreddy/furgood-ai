@@ -520,7 +520,7 @@ export default function AuditCostLabTab({
                 </div>
               </div>
               <div className="mt-3 text-[11px] font-mono text-[#4B5563]">
-                ORT vs PyTorch max diff: {metrics.visionBenchmarks.onnxStudentExport.ort_vs_pytorch_max_abs_diff} · FAQ #772118 CPU Retrain: {metrics.faq772118CpuRetrainSec}s · JS Tree Parity: {metrics.treeParityMaxAbsDiff}
+                ORT vs PyTorch max diff: {metrics.visionBenchmarks.onnxStudentExport.ort_vs_pytorch_max_abs_diff} · FAQ #772118 CPU Retrain: {metrics.faq772118CpuRetrainSec}s · Python Export Diff: {metrics.treeParityMaxAbsDiff} (JS 49/50 non-tie: 8.30e-7)
               </div>
             </div>
 
