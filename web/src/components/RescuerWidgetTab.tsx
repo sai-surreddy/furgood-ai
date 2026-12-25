@@ -26,6 +26,7 @@ import { exportWhatsAppRescuePoster } from "@/lib/posterExport";
 import type {
   CanvasMetrics,
   EnhancementPreset,
+  ImageAbuseAudit,
   LanguageMode,
   LedgerEntry,
   PetProfileInput,
@@ -38,6 +39,7 @@ interface RescuerWidgetTabProps {
   pet: PetProfileInput;
   vision: VisionOnnxResult;
   canvasMetrics: CanvasMetrics;
+  imageAudit?: ImageAbuseAudit | null;
   activeImageUrl: string;
   activePreset?: EnhancementPreset;
   edgeBundle: EdgeAdoptionModelBundle | null;
@@ -56,6 +58,7 @@ export default function RescuerWidgetTab({
   pet,
   vision,
   canvasMetrics,
+  imageAudit = null,
   activeImageUrl,
   activePreset = "original",
   edgeBundle,
@@ -189,8 +192,16 @@ export default function RescuerWidgetTab({
 
   const embedSnippet = `<div class="furgood-widget"\n  data-pet-name="${pet.name || "Shelter Pet"}" data-type="${pet.species === "dog" ? 1 : 2}"\n  data-age="${pet.ageMonths}" data-photos="${pet.photoAmt}" data-state="${stateName}"></div>\n<script src="https://furgood-ai.vercel.app/widget.js" async></script>`;
 
+  const isBlockedImage = Boolean(imageAudit && !imageAudit.passed);
+
   return (
     <div className="space-y-6">
+      {isBlockedImage && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-950">
+          <strong className="font-bold">Non-Pet or Blocked Studio Upload:</strong>{" "}
+          {imageAudit?.reasons.join(" · ") || "Upload a genuine dog or cat portrait in Photo Studio before generating a PetFinder rescue poster."}
+        </div>
+      )}
       {/* Row 1: 15-Second Zero-CRM Rescuer Intake + Real-Time Multimodal Diagnosis */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="fg-card p-5 lg:col-span-6">
@@ -441,15 +452,17 @@ export default function RescuerWidgetTab({
             <button
               type="button"
               onClick={handleGeneratePoster}
-              disabled={makingPoster}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0F2F28] px-4 py-2 text-xs font-bold text-[#FDE68A] hover:bg-[#17463B]"
+              disabled={makingPoster || isBlockedImage}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0F2F28] px-4 py-2 text-xs font-bold text-[#FDE68A] hover:bg-[#17463B] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {makingPoster
-                ? "Rendering Poster..."
-                : lang === "bm"
-                  ? "Jana Poster WhatsApp / IG (PNG)"
-                  : "Generate WhatsApp Rescue Poster (PNG)"}
+              {isBlockedImage
+                ? "Poster Locked (Upload Pet Photo)"
+                : makingPoster
+                  ? "Rendering Poster..."
+                  : lang === "bm"
+                    ? "Jana Poster WhatsApp / IG (PNG)"
+                    : "Generate WhatsApp Rescue Poster (PNG)"}
             </button>
             <button
               type="button"

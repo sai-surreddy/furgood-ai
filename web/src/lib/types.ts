@@ -58,6 +58,7 @@ export interface CanvasMetrics {
   aspectRatioClamped: number;
   laplacianVar: number;
   shannonEntropy: number;
+  top3ColorFrac: number;
   dHashHex: string;
   originalWidth: number;
   originalHeight: number;
@@ -71,6 +72,7 @@ export interface VisionOnnxResult {
   predictedSpecies: "dog" | "cat";
   embedding64: number[];
   manifoldCosine: number;
+  maxTwinCosine?: number;
   isLikelyPet: boolean;
   oodReason: string | null;
   inferenceMs: number;
@@ -85,6 +87,7 @@ export interface ImageAbuseAudit {
   duplicateClusterMatch: string | null;
   hammingDistance: number;
   oodCosine: number;
+  maxTwinCosine?: number;
   reasons: string[];
 }
 

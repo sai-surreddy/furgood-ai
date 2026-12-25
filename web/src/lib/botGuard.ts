@@ -36,9 +36,9 @@ const DEFAULT_WEIGHTS: AntiAbuseModelWeights = {
   intercept: -2.45,
   threshold1PctFpr: 0.72,
   centroid64: [],
-  cosP01: 0.22,
-  cosP05: 0.34,
-  cosP50: 0.62,
+  cosP01: 0.4085,
+  cosP05: 0.4874,
+  cosP50: 0.6163,
 };
 
 function sigmoid(x: number): number {

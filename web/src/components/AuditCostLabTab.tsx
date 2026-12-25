@@ -21,6 +21,7 @@ import {
   loadImageElement,
   runBrowserVisionInference,
 } from "@/lib/visionOnnx";
+import type { TwinIndexCluster } from "@/lib/sampleCatalogue";
 import type { LanguageMode } from "@/lib/types";
 
 export interface MetricsJson {
@@ -145,12 +146,14 @@ interface AuditCostLabTabProps {
   lang: LanguageMode;
   metrics: MetricsJson | null;
   antiAbuse: AntiAbuseReportExtra | null;
+  twinClusters?: TwinIndexCluster[];
 }
 
 export default function AuditCostLabTab({
   lang,
   metrics,
   antiAbuse,
+  twinClusters,
 }: AuditCostLabTabProps) {
   const presets = useMemo(() => createAdversarialTelemetryPresets(), []);
   const [selectedPresetId, setSelectedPresetId] = useState(presets[2].id);
@@ -217,7 +220,12 @@ export default function AuditCostLabTab({
       const dataUrl = c.toDataURL("image/png");
       const img = await loadImageElement(dataUrl);
       const { metrics: cMetrics, chw224 } = extractCanvasMetricsAndTensor(img);
-      const vis = await runBrowserVisionInference(chw224, cMetrics, antiAbuse);
+      const vis = await runBrowserVisionInference(
+        chw224,
+        cMetrics,
+        antiAbuse,
+        twinClusters
+      );
       const audit = auditImageAntiAbuse(cMetrics, vis, []);
       setSyntheticOodLog(
         `${kind === "blank" ? "Blank Frame" : "Synthetic Grid OOD"} -> ${

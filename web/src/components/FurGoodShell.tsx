@@ -77,6 +77,7 @@ const EMPTY_METRICS: CanvasMetrics = {
   aspectRatioClamped: 1.0,
   laplacianVar: 220,
   shannonEntropy: 4.5,
+  top3ColorFrac: 0.35,
   dHashHex: "0000000000000000",
   originalWidth: 768,
   originalHeight: 768,
@@ -116,6 +117,7 @@ export default function FurGoodShell() {
   const [seenDHashes, setSeenDHashes] = useState<string[]>([]);
 
   // Loaded model bundles
+  const [modelsLoaded, setModelsLoaded] = useState<boolean>(false);
   const [edgeBundle, setEdgeBundle] = useState<EdgeAdoptionModelBundle | null>(null);
   const [twinClusters, setTwinClusters] = useState<TwinIndexCluster[]>([]);
   const [antiAbuse, setAntiAbuse] = useState<AntiAbuseReportExtra | null>(null);
@@ -188,21 +190,28 @@ export default function FurGoodShell() {
       if (metR.status === "fulfilled" && metR.value) {
         setMetricsJson(metR.value as MetricsJson);
       }
+      setModelsLoaded(true);
     });
 
     void refreshLedger();
     return () => clearInterval(timer);
   }, [refreshLedger]);
 
-  // Analyze current image whenever image URL or antiAbuse gate loads
+  // Analyze current image once model bundles have hydrated
   useEffect(() => {
+    if (!modelsLoaded) return;
     let cancelled = false;
     async function analyze() {
       setIsProcessing(true);
       try {
         const img = await loadImageElement(activeImageUrl);
         const { metrics, chw224 } = extractCanvasMetricsAndTensor(img);
-        const vis = await runBrowserVisionInference(chw224, metrics, antiAbuse);
+        const vis = await runBrowserVisionInference(
+          chw224,
+          metrics,
+          antiAbuse,
+          twinClusters
+        );
         if (cancelled) return;
         setCanvasMetrics(metrics);
         setBaselineVision(vis);
@@ -226,7 +235,7 @@ export default function FurGoodShell() {
     return () => {
       cancelled = true;
     };
-  }, [activeImageUrl, antiAbuse]);
+  }, [activeImageUrl, antiAbuse, twinClusters, modelsLoaded]);
 
   // Re-render and re-score enhanced preview when preset changes
   useEffect(() => {
@@ -243,7 +252,12 @@ export default function FurGoodShell() {
         if (!enhUrl || cancelled) return;
         const enhImg = await loadImageElement(enhUrl);
         const { metrics: m2, chw224 } = extractCanvasMetricsAndTensor(enhImg);
-        const vis2 = await runBrowserVisionInference(chw224, m2, antiAbuse);
+        const vis2 = await runBrowserVisionInference(
+          chw224,
+          m2,
+          antiAbuse,
+          twinClusters
+        );
         if (cancelled) return;
         setEnhancedImageUrl(enhUrl);
         setEnhancedVision(vis2);
@@ -255,7 +269,7 @@ export default function FurGoodShell() {
     return () => {
       cancelled = true;
     };
-  }, [activePreset, activeImageUrl, canvasMetrics, antiAbuse]);
+  }, [activePreset, activeImageUrl, canvasMetrics, antiAbuse, twinClusters]);
 
   const matchedTwins: TwinArchetypeMatch[] = React.useMemo(() => {
     const activeVis =
@@ -272,6 +286,8 @@ export default function FurGoodShell() {
     const found = SAMPLE_SCENARIOS.find((s) => s.id === sampleId);
     if (!found) return;
     liveTelemetry.markUploadOrInteraction();
+    setIsProcessing(true);
+    setImageAudit(null);
     setActiveSampleId(found.id);
     setActivePreset("original");
     setActiveImageUrl(found.src);
@@ -283,6 +299,8 @@ export default function FurGoodShell() {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         liveTelemetry.markUploadOrInteraction();
+        setIsProcessing(true);
+        setImageAudit(null);
         setActiveSampleId("custom");
         setActivePreset("original");
         setActiveImageUrl(reader.result);
@@ -513,6 +531,7 @@ export default function FurGoodShell() {
               canvasMetrics={canvasMetrics}
               imageAudit={imageAudit}
               twins={matchedTwins}
+              twinClusters={twinClusters}
               antiAbuse={antiAbuse}
               isProcessing={isProcessing}
               onSelectSample={handleSelectSample}
@@ -559,6 +578,7 @@ export default function FurGoodShell() {
                   : baselineVision
               }
               canvasMetrics={canvasMetrics}
+              imageAudit={imageAudit}
               activeImageUrl={enhancedImageUrl || activeImageUrl}
               activePreset={activePreset}
               edgeBundle={edgeBundle}
@@ -578,6 +598,7 @@ export default function FurGoodShell() {
               lang={lang}
               metrics={metricsJson}
               antiAbuse={antiAbuse}
+              twinClusters={twinClusters}
             />
           </div>
         )}

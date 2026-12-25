@@ -7,6 +7,7 @@ import type {
   VisionOnnxResult,
 } from "./types";
 import type { AntiAbuseModelWeights } from "./botGuard";
+import type { TwinIndexCluster } from "./sampleCatalogue";
 
 export const PAW_FLAG_NAMES = [
   "Subject Focus",
@@ -172,12 +173,15 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
   chw224: Float32Array;
 } {
   // 1. 64x64 Grid for fast deterministic CV + Layer 1 Entropy/Laplacian
+  // Fill neutral off-white first so transparent PNG icons don't flatten onto solid black (#000000).
   const G = 64;
   const c64 = document.createElement("canvas");
   c64.width = G;
   c64.height = G;
   const ctx64 = c64.getContext("2d");
   if (!ctx64) throw new Error("Canvas context unavailable");
+  ctx64.fillStyle = "#FAF8F5";
+  ctx64.fillRect(0, 0, G, G);
   ctx64.drawImage(img, 0, 0, G, G);
   const rgba64 = ctx64.getImageData(0, 0, G, G).data;
 
@@ -186,6 +190,7 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
   const sat = new Float32Array(nPix);
   const lumaBins = new Int32Array(32);
   const hist64 = new Int32Array(64);
+  const bucket512 = new Int32Array(512);
 
   const cLo = G >> 2;
   const cHi = G - cLo;
@@ -230,6 +235,10 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
       const gb = Math.min(3, Math.floor(g * 4));
       const bb = Math.min(3, Math.floor(b * 4));
       hist64[(rb << 4) | (gb << 2) | bb] += 1;
+      const r8 = Math.min(7, rgba64[p] >> 5);
+      const g8 = Math.min(7, rgba64[p + 1] >> 5);
+      const b8 = Math.min(7, rgba64[p + 2] >> 5);
+      bucket512[(r8 << 6) | (g8 << 3) | b8] += 1;
 
       if (inY && x >= cLo && x < cHi) {
         cLumaSum += yVal;
@@ -334,6 +343,24 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
     }
   }
 
+  let b1 = 0;
+  let b2 = 0;
+  let b3 = 0;
+  for (let i = 0; i < 512; i++) {
+    const cnt = bucket512[i];
+    if (cnt >= b1) {
+      b3 = b2;
+      b2 = b1;
+      b1 = cnt;
+    } else if (cnt >= b2) {
+      b3 = b2;
+      b2 = cnt;
+    } else if (cnt > b3) {
+      b3 = cnt;
+    }
+  }
+  const top3ColorFrac = (b1 + b2 + b3) / nPix;
+
   // 2. 9x8 difference hash (64 bits -> 16 hex chars)
   const dhCanv = document.createElement("canvas");
   dhCanv.width = 9;
@@ -341,6 +368,8 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
   const dhCtx = dhCanv.getContext("2d");
   let dHashHex = "0000000000000000";
   if (dhCtx) {
+    dhCtx.fillStyle = "#FAF8F5";
+    dhCtx.fillRect(0, 0, 9, 8);
     dhCtx.drawImage(img, 0, 0, 9, 8);
     const dData = dhCtx.getImageData(0, 0, 9, 8).data;
     let hex = "";
@@ -365,12 +394,15 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
   }
 
   // 3. 224x224 [0, 1] NCHW Float32Array for ONNX Runtime Web
+  // Composite alpha onto neutral #FAF8F5 so transparent logos don't become dark silhouettes.
   const S = 224;
   const c224 = document.createElement("canvas");
   c224.width = S;
   c224.height = S;
   const ctx224 = c224.getContext("2d");
   if (!ctx224) throw new Error("224 Canvas unavailable");
+  ctx224.fillStyle = "#FAF8F5";
+  ctx224.fillRect(0, 0, S, S);
   ctx224.drawImage(img, 0, 0, S, S);
   const rgba224 = ctx224.getImageData(0, 0, S, S).data;
   const hw = S * S;
@@ -412,6 +444,7 @@ export function extractCanvasMetricsAndTensor(img: HTMLImageElement): {
       aspectRatioClamped: Math.max(0.4, Math.min(2.5, ar)),
       laplacianVar,
       shannonEntropy,
+      top3ColorFrac,
       dHashHex,
       originalWidth: img.width,
       originalHeight: img.height,
@@ -450,7 +483,8 @@ export function hexHammingDistance(h1: string, h2: string): number {
 export async function runBrowserVisionInference(
   chw224: Float32Array,
   metrics: CanvasMetrics,
-  antiAbuse: AntiAbuseModelWeights | null
+  antiAbuse: AntiAbuseModelWeights | null,
+  twinClusters?: TwinIndexCluster[]
 ): Promise<VisionOnnxResult> {
   const t0 = performance.now();
   const runtime = await getOnnxSession();
@@ -483,12 +517,42 @@ export async function runBrowserVisionInference(
       const manifoldCosine =
         antiAbuse && antiAbuse.centroid64.length === embedding64.length
           ? cosineSimilarity(embedding64, antiAbuse.centroid64)
-          : 0.58;
-      const gateThr = antiAbuse?.cosP01 ?? 0.22;
+          : 0;
+      let maxTwinCosine = 0;
+      if (twinClusters && twinClusters.length > 0) {
+        for (const t of twinClusters) {
+          const sim = cosineSimilarity(embedding64, t.centroid64);
+          if (sim > maxTwinCosine) maxTwinCosine = sim;
+        }
+      }
+      const gateThr = antiAbuse?.cosP01 ?? 0.4085;
+      const twinLoaded = Boolean(twinClusters && twinClusters.length > 0);
+      const manifoldReady = Boolean(antiAbuse && antiAbuse.centroid64.length === embedding64.length);
+      const flatGraphicSuspect =
+        twinLoaded && metrics.top3ColorFrac >= 0.78 && maxTwinCosine < 0.8;
+
       const isLikelyPet =
+        manifoldReady &&
         manifoldCosine >= gateThr &&
+        (!twinLoaded || maxTwinCosine >= 0.72) &&
+        !flatGraphicSuspect &&
         metrics.shannonEntropy >= 1.8 &&
         metrics.laplacianVar >= 14;
+
+      let oodReason: string | null = null;
+      if (!isLikelyPet) {
+        if (!manifoldReady) {
+          oodReason = "Pet manifold index still loading — retrying ONNX gate";
+        } else if (metrics.shannonEntropy < 1.8 || metrics.laplacianVar < 14) {
+          oodReason = "Low visual entropy or blank/blurred frame";
+        } else if (manifoldCosine < gateThr) {
+          oodReason = `Not a dog or cat portrait (${manifoldCosine.toFixed(2)} < ${gateThr.toFixed(2)} pet manifold gate)`;
+        } else if (twinLoaded && maxTwinCosine < 0.72) {
+          oodReason = `Non-pet graphic or out-of-distribution object (nearest shelter twin ${maxTwinCosine.toFixed(2)} < 0.72)`;
+        } else if (flatGraphicSuspect) {
+          oodReason = `Flat graphic / icon or screenshot pattern (${Math.round(metrics.top3ColorFrac * 100)}% uniform fill, twin ${maxTwinCosine.toFixed(2)} < 0.80)`;
+        }
+      }
 
       return {
         pawpularity: Number(pawpularity.toFixed(1)),
@@ -498,12 +562,9 @@ export async function runBrowserVisionInference(
         predictedSpecies: dogProb >= 0.5 ? "dog" : "cat",
         embedding64,
         manifoldCosine: Number(manifoldCosine.toFixed(3)),
+        maxTwinCosine: twinLoaded ? Number(maxTwinCosine.toFixed(3)) : undefined,
         isLikelyPet,
-        oodReason: isLikelyPet
-          ? null
-          : manifoldCosine < gateThr
-            ? `Out-of-distribution image (${manifoldCosine.toFixed(2)} < ${gateThr.toFixed(2)} pet manifold gate)`
-            : "Low visual entropy or blank/solid frame",
+        oodReason,
         inferenceMs: Math.round(performance.now() - t0),
         backend: "wasm-onnx",
       };
@@ -512,7 +573,8 @@ export async function runBrowserVisionInference(
     }
   }
 
-  // Deterministic Canvas Fallback if ONNX model hasn't finished downloading yet
+  // Deterministic Canvas Fallback if ONNX model hasn't finished downloading or WebAssembly is blocked:
+  // Never falsely certify unverified uploads as genuine pets.
   const heuristicPaw = Math.max(
     14,
     Math.min(
@@ -535,12 +597,13 @@ export async function runBrowserVisionInference(
     dogProb: 0.52,
     predictedSpecies: "dog",
     embedding64: pseudoEmb,
-    manifoldCosine: 0.55,
-    isLikelyPet: metrics.shannonEntropy >= 1.8 && metrics.laplacianVar >= 14,
+    manifoldCosine: 0,
+    maxTwinCosine: undefined,
+    isLikelyPet: false,
     oodReason:
       metrics.shannonEntropy < 1.8 || metrics.laplacianVar < 14
         ? "Flat/blank or heavily blurred image rejected at Layer-1 gate"
-        : null,
+        : "ONNX Vision model unavailable — cannot verify whether image is a dog or cat",
     inferenceMs: Math.round(performance.now() - t0),
     backend: "canvas-fallback",
   };
@@ -585,6 +648,7 @@ export function auditImageAntiAbuse(
     duplicateClusterMatch: matched,
     hammingDistance: bestDist,
     oodCosine: vision.manifoldCosine,
+    maxTwinCosine: vision.maxTwinCosine,
     reasons,
   };
 }

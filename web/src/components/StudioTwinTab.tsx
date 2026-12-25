@@ -25,11 +25,13 @@ import type {
 import type { CheckoutRequest } from "./SandboxCheckoutModal";
 import { SAMPLE_SCENARIOS } from "@/lib/sampleCatalogue";
 import {
+  auditImageAntiAbuse,
   extractCanvasMetricsAndTensor,
   loadImageElement,
   renderEnhancedCanvasDataUrl,
   runBrowserVisionInference,
 } from "@/lib/visionOnnx";
+import type { TwinIndexCluster } from "@/lib/sampleCatalogue";
 import { exportSupporterCollectorCard } from "@/lib/posterExport";
 import type { AntiAbuseModelWeights } from "@/lib/botGuard";
 
@@ -40,6 +42,8 @@ interface CandidateShot {
   pawpularity: number;
   dogProb: number;
   sharpness: number;
+  isValidPet: boolean;
+  rejectReason?: string | null;
 }
 
 interface StudioTwinTabProps {
@@ -53,6 +57,7 @@ interface StudioTwinTabProps {
   canvasMetrics: CanvasMetrics | null;
   imageAudit: ImageAbuseAudit | null;
   twins: TwinArchetypeMatch[];
+  twinClusters?: TwinIndexCluster[];
   antiAbuse: AntiAbuseModelWeights | null;
   isProcessing: boolean;
   onSelectSample: (sampleId: string) => void;
@@ -109,6 +114,7 @@ export default function StudioTwinTab({
   canvasMetrics,
   imageAudit,
   twins,
+  twinClusters,
   antiAbuse,
   isProcessing,
   onSelectSample,
@@ -126,10 +132,11 @@ export default function StudioTwinTab({
   const [carouselShots, setCarouselShots] = useState<CandidateShot[]>([]);
   const [rankingCarousel, setRankingCarousel] = useState(false);
 
+  const isBlockedImage = !isProcessing && Boolean(imageAudit) && !imageAudit?.passed;
   const displayedVision =
     activePreset !== "original" && enhancedVision ? enhancedVision : baselineVision;
   const deltaPaw =
-    activePreset !== "original" && enhancedVision && baselineVision
+    !isBlockedImage && activePreset !== "original" && enhancedVision && baselineVision
       ? Number((enhancedVision.pawpularity - baselineVision.pawpularity).toFixed(1))
       : 0;
 
@@ -163,7 +170,8 @@ export default function StudioTwinTab({
           const img = await loadImageElement(url);
           const preview = renderEnhancedCanvasDataUrl(img, "original");
           const { metrics, chw224 } = extractCanvasMetricsAndTensor(img);
-          const vis = await runBrowserVisionInference(chw224, metrics, antiAbuse);
+          const vis = await runBrowserVisionInference(chw224, metrics, antiAbuse, twinClusters);
+          const audit = auditImageAntiAbuse(metrics, vis, []);
           evaluated.push({
             id: `${i}-${f.name}`,
             name: f.name,
@@ -171,12 +179,17 @@ export default function StudioTwinTab({
             pawpularity: vis.pawpularity,
             dogProb: vis.dogProb,
             sharpness: metrics.centerSharpness,
+            isValidPet: audit.passed,
+            rejectReason: audit.reasons[0] ?? vis.oodReason,
           });
         } finally {
           URL.revokeObjectURL(url);
         }
       }
-      evaluated.sort((a, b) => b.pawpularity - a.pawpularity);
+      evaluated.sort((a, b) => {
+        if (a.isValidPet !== b.isValidPet) return a.isValidPet ? -1 : 1;
+        return b.pawpularity - a.pawpularity;
+      });
       setCarouselShots(evaluated);
     } finally {
       setRankingCarousel(false);
@@ -303,15 +316,21 @@ export default function StudioTwinTab({
                   {displayedVision.backend === "wasm-onnx" ? "ONNX WASM" : "Canvas Core"} ·{" "}
                   {displayedVision.inferenceMs} ms
                 </span>
-                <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-900 border border-amber-200">
-                  {displayedVision.predictedSpecies === "dog" ? "Dog" : "Cat"} (
-                  {Math.round(
-                    (displayedVision.predictedSpecies === "dog"
-                      ? displayedVision.dogProb
-                      : 1 - displayedVision.dogProb) * 100
-                  )}
-                  %)
-                </span>
+                {isBlockedImage ? (
+                  <span className="rounded-full border border-rose-300 bg-rose-100 px-2.5 py-1 font-semibold text-rose-900">
+                    {lang === "bm" ? "Bukan Haiwan / Disekat" : "Not a Pet / Gate Blocked"}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-900 border border-amber-200">
+                    {displayedVision.predictedSpecies === "dog" ? "Dog" : "Cat"} (
+                    {Math.round(
+                      (displayedVision.predictedSpecies === "dog"
+                        ? displayedVision.dogProb
+                        : 1 - displayedVision.dogProb) * 100
+                    )}
+                    %)
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -322,8 +341,9 @@ export default function StudioTwinTab({
               <button
                 key={p.id}
                 type="button"
+                disabled={isBlockedImage && p.id !== "original"}
                 onClick={() => onSelectPreset(p.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                   activePreset === p.id
                     ? "bg-[#0F2F28] text-white"
                     : "bg-[#F5EFE6] text-[#0F2F28] hover:bg-[#EAE0D0]"
@@ -390,26 +410,48 @@ export default function StudioTwinTab({
               </div>
             )}
             {baselineVision && (
-              <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#0F2F28]/92 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
-                <span className="tabular-nums">
-                  Appeal Score: {displayedVision?.pawpularity.toFixed(1) ?? baselineVision.pawpularity.toFixed(1)}/100
-                </span>
-                {deltaPaw !== 0 && (
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
-                      deltaPaw > 0 ? "bg-emerald-500/30 text-emerald-200" : "bg-amber-500/25 text-amber-200"
-                    }`}
-                  >
-                    {deltaPaw > 0 ? `+${deltaPaw}` : deltaPaw}
+              isBlockedImage ? (
+                <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-950/92 px-3.5 py-2 text-xs font-bold text-rose-100 shadow-lg backdrop-blur-xs">
+                  <span className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-300" />
+                    <span>
+                      {imageAudit && !imageAudit.layer3PetManifoldOk
+                        ? lang === "bm"
+                          ? "Bukan Foto Anjing atau Kucing — Skor Haiwan Disembunyikan"
+                          : "Not an Animal Photo — Pet Appeal Score Disabled"
+                        : lang === "bm"
+                          ? "Foto Disekat oleh Pintu Keselamatan"
+                          : "Image Rejected by Anti-Abuse Gate"}
+                    </span>
                   </span>
-                )}
-                {activePreset !== "original" && (
-                  <span className="rounded bg-teal-500/25 px-1.5 py-0.5 font-mono text-[10px] text-teal-100">
-                    Highlight-Guarded ✓
+                  <span className="hidden rounded bg-rose-500/30 px-2 py-0.5 font-mono text-[10px] sm:inline">
+                    OOD {imageAudit?.oodCosine.toFixed(2)}
                   </span>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#0F2F28]/92 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-xs">
+                  <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
+                  <span className="tabular-nums">
+                    {isProcessing
+                      ? "Verifying image..."
+                      : `Appeal Score: ${displayedVision?.pawpularity.toFixed(1) ?? baselineVision.pawpularity.toFixed(1)}/100`}
+                  </span>
+                  {deltaPaw !== 0 && !isProcessing && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
+                        deltaPaw > 0 ? "bg-emerald-500/30 text-emerald-200" : "bg-amber-500/25 text-amber-200"
+                      }`}
+                    >
+                      {deltaPaw > 0 ? `+${deltaPaw}` : deltaPaw}
+                    </span>
+                  )}
+                  {activePreset !== "original" && !isProcessing && (
+                    <span className="rounded bg-teal-500/25 px-1.5 py-0.5 font-mono text-[10px] text-teal-100">
+                      Highlight-Guarded ✓
+                    </span>
+                  )}
+                </div>
+              )
             )}
           </div>
 
@@ -446,12 +488,20 @@ export default function StudioTwinTab({
                   )}
                   {imageAudit.passed
                     ? "Verified Genuine Pet Photo (Layers 1–3 Cleared)"
-                    : "Blocked by Anti-Abuse Image Gate"}
+                    : !imageAudit.layer3PetManifoldOk
+                      ? lang === "bm"
+                        ? "Bukan Foto Haiwan Peliharaan (Disekat Pintu OOD Lapisan-3)"
+                        : "Not a Pet / Non-Animal Image Detected (Blocked at Layer-3 Gate)"
+                      : "Blocked by Anti-Abuse Image Gate"}
                 </span>
                 <span className="font-mono text-[11px]">
                   Entropy {canvasMetrics.shannonEntropy.toFixed(2)} | LapVar{" "}
-                  {Math.round(canvasMetrics.laplacianVar)} | OOD Cosine{" "}
-                  {imageAudit.oodCosine.toFixed(3)} | dHash {canvasMetrics.dHashHex.slice(0, 8)}
+                  {Math.round(canvasMetrics.laplacianVar)} | PetCos{" "}
+                  {imageAudit.oodCosine.toFixed(3)}
+                  {typeof imageAudit.maxTwinCosine === "number"
+                    ? ` | TwinCos ${imageAudit.maxTwinCosine.toFixed(3)}`
+                    : ""}{" "}
+                  | dHash {canvasMetrics.dHashHex.slice(0, 8)}
                 </span>
               </div>
               {imageAudit.reasons.length > 0 && (
@@ -463,106 +513,153 @@ export default function StudioTwinTab({
 
         {/* Right: Compositional Diagnostics + Shelter Twin Match + Action */}
         <div className="space-y-4 lg:col-span-5">
-          <div className="fg-card p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-[#0F2F28]">
-                <Camera className="h-4 w-4 text-[#0D9488]" />
-                {lang === "bm" ? "Isyarat Komposisi Foto" : "ONNX Visual Composition Diagnostics"}
-              </h3>
-              {isProcessing && <span className="text-xs text-teal-700">Analyzing...</span>}
-            </div>
-
-            {displayedVision && (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {displayedVision.flagLabels
-                  .filter((fl) =>
-                    ["Eyes Visible", "Face Clear", "Subject Focus", "Close Portrait", "Occlusion / Cage", "Blurry"].includes(
-                      fl.name
-                    )
-                  )
-                  .map((fl) => {
-                    const isRiskFlag = fl.name === "Occlusion / Cage" || fl.name === "Blurry";
-                    const pct = Math.round(fl.prob * 100);
-                    return (
-                      <div key={fl.name} className="rounded-lg bg-[#FFFBF4] p-2.5 border border-[#E6DFD2]">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span>{fl.name}</span>
-                          <span className="font-mono font-bold">{pct}%</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
-                          <div
-                            className={`h-full rounded-full ${
-                              isRiskFlag
-                                ? pct > 45
-                                  ? "bg-rose-500"
-                                  : "bg-emerald-500"
-                                : pct > 55
-                                  ? "bg-teal-600"
-                                  : "bg-amber-500"
-                            }`}
-                            style={{ width: `${Math.max(4, pct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={onSendToTriage}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0F766E]"
-            >
-              <span>
-                {lang === "bm"
-                  ? "Terus ke Triage 15-Saat & Poster WhatsApp →"
-                  : "Send Photo to 15-Sec Rescuer Triage & Poster →"}
-              </span>
-            </button>
-          </div>
-
-          {/* Anonymized Top-3 Shelter Twin Matches */}
-          <div className="fg-card p-5">
-            <h3 className="flex items-center gap-2 font-semibold text-[#0F2F28]">
-              <HeartHandshake className="h-4 w-4 text-amber-600" />
-              {lang === "bm"
-                ? "Kembar Perlindungan Sebenar (Kluster Tanpa Nama)"
-                : "Top-3 Historical Shelter Twins (Privacy-Preserving)"}
-            </h3>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              Matched via 64-D visual centroid similarity across anonymized PetFinder cohorts (zero raw rows exposed).
-            </p>
-            <div className="mt-3 space-y-2.5">
-              {twins.map((tw) => (
-                <div
-                  key={tw.clusterId}
-                  className="rounded-xl border border-[#E6DFD2] bg-[#FFFBF4] p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#0F2F28]">
-                      {tw.archetypeName} · {tw.breedLabel}
-                    </span>
-                    <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-[11px] font-bold text-teal-900">
-                      {Math.round(tw.similarity * 100)}% match
-                    </span>
+          {isBlockedImage ? (
+            <div className="fg-card border-rose-300 bg-rose-50/90 p-5">
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-700" />
+                <div>
+                  <h3 className="font-display text-lg font-bold text-rose-950">
+                    {imageAudit && !imageAudit.layer3PetManifoldOk
+                      ? lang === "bm"
+                        ? "Bukan Foto Anjing atau Kucing"
+                        : "Not an Animal Photo — Scoring Locked"
+                      : "Upload Rejected by Anti-Abuse Gate"}
+                  </h3>
+                  <p className="mt-1 text-xs text-rose-900">
+                    {lang === "bm"
+                      ? "Logo, tangkapan skrin, ikon, objek bukan haiwan atau bingkai kosong disekat daripada penilaian haiwan perlindungan."
+                      : "Logos, icons, UI screenshots, blank/blurred frames, and non-pet objects are automatically rejected by our client ONNX manifold gate so donor matching pools stay protected."}
+                  </p>
+                  {imageAudit?.reasons.length ? (
+                    <div className="mt-3 rounded-lg border border-rose-200 bg-white/80 p-2.5 font-mono text-[11px] text-rose-900">
+                      {imageAudit.reasons.map((r) => (
+                        <div key={r}>• {r}</div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectSample("shelter-dim")}
+                      className="rounded-lg bg-[#0F2F28] px-3 py-1.5 text-xs font-bold text-[#FDE68A] hover:bg-[#17463B]"
+                    >
+                      Load Shelter Dog Sample
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectSample("black-cat")}
+                      className="rounded-lg border border-[#D6CFC2] bg-white px-3 py-1.5 text-xs font-bold text-[#0F2F28] hover:bg-[#F5EFE6]"
+                    >
+                      Load Black Cat Sample
+                    </button>
                   </div>
-                  <div className="mt-1 text-xs text-[#4B5563]">
-                    {tw.stateName} · {tw.ageBand} · {tw.coatSummary}
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold">
-                    <span className="text-emerald-700">
-                      Adopted &lt;30d: {tw.cohortAdoptedUnder30dPct}%
-                    </span>
-                    <span className="text-amber-800">
-                      Wait &gt;100d: {tw.cohortLongStayPct}%
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#374151]">{tw.winningTip}</p>
                 </div>
-              ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="fg-card p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 font-semibold text-[#0F2F28]">
+                    <Camera className="h-4 w-4 text-[#0D9488]" />
+                    {lang === "bm" ? "Isyarat Komposisi Foto" : "ONNX Visual Composition Diagnostics"}
+                  </h3>
+                  {isProcessing && <span className="text-xs text-teal-700">Analyzing...</span>}
+                </div>
+
+                {displayedVision && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {displayedVision.flagLabels
+                      .filter((fl) =>
+                        ["Eyes Visible", "Face Clear", "Subject Focus", "Close Portrait", "Occlusion / Cage", "Blurry"].includes(
+                          fl.name
+                        )
+                      )
+                      .map((fl) => {
+                        const isRiskFlag = fl.name === "Occlusion / Cage" || fl.name === "Blurry";
+                        const pct = Math.round(fl.prob * 100);
+                        return (
+                          <div key={fl.name} className="rounded-lg bg-[#FFFBF4] p-2.5 border border-[#E6DFD2]">
+                            <div className="flex justify-between text-xs font-medium">
+                              <span>{fl.name}</span>
+                              <span className="font-mono font-bold">{pct}%</span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                              <div
+                                className={`h-full rounded-full ${
+                                  isRiskFlag
+                                    ? pct > 45
+                                      ? "bg-rose-500"
+                                      : "bg-emerald-500"
+                                    : pct > 55
+                                      ? "bg-teal-600"
+                                      : "bg-amber-500"
+                                }`}
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onSendToTriage}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0F766E]"
+                >
+                  <span>
+                    {lang === "bm"
+                      ? "Terus ke Triage 15-Saat & Poster WhatsApp →"
+                      : "Send Photo to 15-Sec Rescuer Triage & Poster →"}
+                  </span>
+                </button>
+              </div>
+
+              {/* Anonymized Top-3 Shelter Twin Matches */}
+              <div className="fg-card p-5">
+                <h3 className="flex items-center gap-2 font-semibold text-[#0F2F28]">
+                  <HeartHandshake className="h-4 w-4 text-amber-600" />
+                  {lang === "bm"
+                    ? "Kembar Perlindungan Sebenar (Kluster Tanpa Nama)"
+                    : "Top-3 Historical Shelter Twins (Privacy-Preserving)"}
+                </h3>
+                <p className="mt-1 text-xs text-[#6B7280]">
+                  Matched via 64-D visual centroid similarity across anonymized PetFinder cohorts (zero raw rows exposed).
+                </p>
+                <div className="mt-3 space-y-2.5">
+                  {twins.map((tw) => (
+                    <div
+                      key={tw.clusterId}
+                      className="rounded-xl border border-[#E6DFD2] bg-[#FFFBF4] p-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-[#0F2F28]">
+                          {tw.archetypeName} · {tw.breedLabel}
+                        </span>
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-[11px] font-bold text-teal-900">
+                          {Math.round(tw.similarity * 100)}% match
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#4B5563]">
+                        {tw.stateName} · {tw.ageBand} · {tw.coatSummary}
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold">
+                        <span className="text-emerald-700">
+                          Adopted &lt;30d: {tw.cohortAdoptedUnder30dPct}%
+                        </span>
+                        <span className="text-amber-800">
+                          Wait &gt;100d: {tw.cohortLongStayPct}%
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#374151]">{tw.winningTip}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -654,14 +751,20 @@ export default function StudioTwinTab({
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-bold">{shot.name}</div>
                         <div className="text-[11px] text-[#6B7280]">
-                          Pawpularity {shot.pawpularity.toFixed(1)} · Sharpness {shot.sharpness.toFixed(3)}
+                          {shot.isValidPet
+                            ? `Pawpularity ${shot.pawpularity.toFixed(1)} · Sharpness ${shot.sharpness.toFixed(3)}`
+                            : shot.rejectReason || "Rejected by non-pet gate"}
                         </div>
                       </div>
-                      {i === 0 && (
+                      {!shot.isValidPet ? (
+                        <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                          Not a Pet
+                        </span>
+                      ) : i === 0 ? (
                         <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                           Best Cover
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   ))}
                 </div>
