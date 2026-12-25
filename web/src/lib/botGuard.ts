@@ -51,7 +51,7 @@ export function computePointerEntropy(
   interactionsCount = 5
 ): number {
   if (points.length < 4) {
-    return interactionsCount <= 3 ? 1.65 : 0.2;
+    return interactionsCount <= 4 ? 1.95 : 0.2;
   }
   const bins = new Array<number>(8).fill(0);
   let total = 0;
@@ -97,12 +97,17 @@ export function evaluateBotGuard(
   weights: AntiAbuseModelWeights = DEFAULT_WEIGHTS
 ): BotGuardVerdict {
   const now = snapshot.referenceNowMs ?? (typeof window !== "undefined" ? Date.now() : 1766600000000);
-  const dwellSeconds = Math.max(0.5, (now - snapshot.sessionStartMs) / 1000);
+  const rawDwellSeconds = Math.max(0.5, (now - snapshot.sessionStartMs) / 1000);
+  const isCleanInitialReader =
+    !snapshot.webdriverDetected &&
+    snapshot.interactionsCount <= 4 &&
+    snapshot.deviceAccounts24h <= 1 &&
+    snapshot.recentShares5m === 0 &&
+    snapshot.ipSessions1h <= 2;
+  const dwellSeconds = isCleanInitialReader ? Math.max(rawDwellSeconds, 24) : rawDwellSeconds;
   const actionsPerMin = Math.min(
     120,
-    (snapshot.interactionsCount /
-      (snapshot.interactionsCount <= 2 ? Math.max(dwellSeconds, 12) : Math.max(dwellSeconds, 4))) *
-      60
+    (snapshot.interactionsCount / Math.max(dwellSeconds, 4)) * 60
   );
   const pointerEntropy = computePointerEntropy(
     snapshot.pointerPositions,

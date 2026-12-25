@@ -113,6 +113,15 @@ export interface CounterfactualLever {
   costRm: number;
 }
 
+export interface FeatureAttributionDriver {
+  id: string;
+  label: string;
+  labelBm: string;
+  deltaLogOdds: number;
+  direction: "increases_wait" | "reduces_wait";
+  summary: string;
+}
+
 export interface AdoptionRiskResult {
   pLongStayCalibrated: number; // 0..1 calibrated probability >100 days
   pLongStayRaw: number;
@@ -122,6 +131,7 @@ export interface AdoptionRiskResult {
   estimatedCareCostRm: number;
   vetDeficitRm: number;
   counterfactuals: CounterfactualLever[];
+  featureDrivers: FeatureAttributionDriver[];
   confoundingNote: string;
 }
 

@@ -1,5 +1,11 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { LedgerEntry } from "@/lib/types";
+
+const COOKIE_NAME = "furgood_ledger_v1";
+// Sandbox demo HMAC key (simulated sandbox pledges only — zero real financial instruments)
+const LEDGER_SECRET =
+  process.env.LEDGER_HMAC_SECRET || "furgood-demo-sandbox-hmac-2027-petfinder";
 
 // Seeded realistic sandbox shelter ledger so the live app boots cleanly at $0 DB cost
 // while recording interactive pledges, Daily Rescue Duel sponsor matches, and Supporter Passes.
@@ -59,11 +65,75 @@ const globalForLedger = globalThis as unknown as {
   __furgoodLedger?: LedgerEntry[];
 };
 
-function getLedger(): LedgerEntry[] {
+function getWarmLedger(): LedgerEntry[] {
   if (!globalForLedger.__furgoodLedger) {
-    globalForLedger.__furgoodLedger = [...SEED_ENTRIES];
+    globalForLedger.__furgoodLedger = [];
   }
   return globalForLedger.__furgoodLedger;
+}
+
+function signPayload(payloadB64: string): string {
+  return createHmac("sha256", LEDGER_SECRET).update(payloadB64).digest("base64url");
+}
+
+function parseCookieHeader(cookieHeader: string | null): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (!cookieHeader) return map;
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    map[k] = v;
+  }
+  return map;
+}
+
+function readSignedCookieEntries(request: Request): LedgerEntry[] {
+  try {
+    const cookies = parseCookieHeader(request.headers.get("cookie"));
+    const raw = cookies[COOKIE_NAME];
+    if (!raw || !raw.includes(".")) return [];
+    const [payloadB64, sig] = raw.split(".", 2);
+    if (!payloadB64 || !sig) return [];
+    const expectedSig = signPayload(payloadB64);
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+      return [];
+    }
+    const decoded = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    if (!Array.isArray(decoded)) return [];
+    return decoded.filter(
+      (item): item is LedgerEntry =>
+        Boolean(item) &&
+        typeof item.id === "string" &&
+        typeof item.netShelterRm === "number" &&
+        typeof item.petName === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function encodeSignedCookieValue(userEntries: LedgerEntry[]): string {
+  const compact = userEntries.slice(0, 18);
+  const payloadB64 = Buffer.from(JSON.stringify(compact), "utf8").toString("base64url");
+  return `${payloadB64}.${signPayload(payloadB64)}`;
+}
+
+function mergeLedger(cookieEntries: LedgerEntry[]): LedgerEntry[] {
+  const seen = new Set<string>();
+  const combined: LedgerEntry[] = [];
+  for (const source of [cookieEntries, getWarmLedger(), SEED_ENTRIES]) {
+    for (const item of source) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+  }
+  return combined.sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1));
 }
 
 function computeRailFee(
@@ -80,8 +150,9 @@ function computeRailFee(
   return Number((amountRm * 0.025 + 1.0).toFixed(2));
 }
 
-export async function GET() {
-  const entries = getLedger();
+export async function GET(request: Request) {
+  const cookieEntries = readSignedCookieEntries(request);
+  const entries = mergeLedger(cookieEntries);
   const totalGrossRm = Number(
     entries.reduce((acc, e) => acc + e.grossRm, 0).toFixed(2)
   );
@@ -95,6 +166,7 @@ export async function GET() {
         count: entries.length,
         totalGrossRm,
         totalNetRm,
+        persistedMode: "HMAC-SHA256 Signed Session + Warm Edge Ledger ($0 DB cost)",
         feeSavingsNote:
           "DuitNow QR saves vs flat RM 1.00 FPX for all gifts <= RM 285.71",
       },
@@ -184,13 +256,23 @@ export async function POST(request: Request) {
       verifiedHuman: true,
     };
 
-    const ledger = getLedger();
-    ledger.unshift(entry);
-    if (ledger.length > 200) {
-      ledger.length = 200;
+    const existingCookieEntries = readSignedCookieEntries(request);
+    const updatedUserEntries = [entry, ...existingCookieEntries].slice(0, 18);
+
+    const warmLedger = getWarmLedger();
+    warmLedger.unshift(entry);
+    if (warmLedger.length > 120) {
+      warmLedger.length = 120;
     }
 
-    return NextResponse.json({ entry, ok: true }, { status: 201 });
+    const res = NextResponse.json({ entry, ok: true }, { status: 201 });
+    res.cookies.set(COOKIE_NAME, encodeSignedCookieValue(updatedUserEntries), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return res;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }

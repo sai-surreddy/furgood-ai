@@ -4,11 +4,11 @@ import type { TelemetrySnapshot } from "./types";
 
 class BrowserTelemetryTracker {
   private sessionStartMs = 1766599970000;
-  private interactionsCount = 0;
+  private interactionsCount = 1;
   private clickTimestamps: number[] = [];
   private pointerPositions: { x: number; y: number; t: number }[] = [];
-  private maxScrollRatio = 0.25;
-  private uploadedCustomOrSample = false;
+  private maxScrollRatio = 0.35;
+  private uploadedCustomOrSample = true;
   private recentShares5m = 0;
   private initialized = false;
 

@@ -465,7 +465,8 @@ def train_adoption_species_and_onnx_student(
     dl_ado = DataLoader(ds_ado, batch_size=64, shuffle=True, num_workers=2, drop_last=True)
 
     opt = torch.optim.AdamW(net.parameters(), lr=1.4e-4, weight_decay=1.5e-2)
-    epochs = 4
+    epochs = 7
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=2e-5)
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     for ep in range(epochs):
@@ -496,6 +497,7 @@ def train_adoption_species_and_onnx_student(
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
+        sched.step()
 
     # Evaluate species accuracy on unseen fold 4 + extract Student ONNX features for ALL Adoption pets
     net.eval()
@@ -620,6 +622,79 @@ RE_HOUSE = re.compile(r"\b(litter|potty|toilet|house[\s-]?trained|housetrained|p
 RE_BM = re.compile(r"\b(kucing|anjing|manja|jinak|vaksin|mandul|kembiri|percuma|sihat|comel|hubungi|tolong|bantu|rumah|bulu|anak)\b", re.I)
 
 
+def extract_bilingual_terms(name: str, desc: str) -> set[str]:
+    """Deterministic unigram + bigram extractor matching TypeScript computeTextRidgeLogit()."""
+    txt = f"{name or ''} {desc or ''}".lower()
+    words = re.findall(r"[a-z0-9]{2,24}", txt)[:120]
+    terms = set(words)
+    for i in range(len(words) - 1):
+        terms.add(f"{words[i]} {words[i + 1]}")
+    return terms
+
+
+def fit_browser_text_ridge_oof(
+    names: np.ndarray,
+    descs: np.ndarray,
+    y_ls: np.ndarray,
+    fold_ids: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Fits strict RescuerID-fold-pure L2 logistic regression over top bilingual terms + bigrams."""
+    from scipy.sparse import csr_matrix
+
+    term_docs = [extract_bilingual_terms(n, d) for n, d in zip(names, descs)]
+
+    def fit_and_score(tr_mask: np.ndarray, eval_mask: np.ndarray | None = None):
+        counts: dict[str, int] = {}
+        for idx in np.where(tr_mask)[0]:
+            for t in term_docs[idx]:
+                counts[t] = counts.get(t, 0) + 1
+        vocab = [
+            t for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            if c >= 10
+        ][:2400]
+        v_idx = {t: i for i, t in enumerate(vocab)}
+
+        def to_csr(indices: np.ndarray) -> csr_matrix:
+            rows, cols, data = [], [], []
+            for r_pos, idx in enumerate(indices):
+                for t in term_docs[idx]:
+                    j = v_idx.get(t)
+                    if j is not None:
+                        rows.append(r_pos)
+                        cols.append(j)
+                        data.append(1.0)
+            return csr_matrix((data, (rows, cols)), shape=(len(indices), len(vocab)), dtype=np.float32)
+
+        tr_idx = np.where(tr_mask)[0]
+        X_tr_m = to_csr(tr_idx)
+        clf = LogisticRegression(C=0.22, max_iter=350, random_state=SEED).fit(X_tr_m, y_ls[tr_idx])
+        if eval_mask is None:
+            return clf, vocab, v_idx
+        va_idx = np.where(eval_mask)[0]
+        z_va = clf.decision_function(to_csr(va_idx))
+        return z_va
+
+    oof_text_z = np.zeros(len(y_ls), dtype=np.float64)
+    for f in range(N_SPLITS):
+        tr, va = fold_ids != f, fold_ids == f
+        oof_text_z[va] = fit_and_score(tr, va)
+
+    clf_full, vocab_full, v_idx_full = fit_and_score(np.ones(len(y_ls), dtype=bool), None)
+    coefs = clf_full.coef_[0]
+    intercept = float(clf_full.intercept_[0])
+    top_k = np.argsort(np.abs(coefs))[::-1][:320]
+    export_weights = {
+        vocab_full[i]: round(float(coefs[i]), 6)
+        for i in top_k
+        if abs(float(coefs[i])) >= 1e-4
+    }
+    full_text_z = np.array([
+        intercept + sum(export_weights.get(t, 0.0) for t in td)
+        for td in term_docs
+    ], dtype=np.float64)
+    return oof_text_z, full_text_z, {"intercept": round(intercept, 6), "termWeights": export_weights}
+
+
 def build_browser_aligned_df(
     df: pd.DataFrame,
     stu_paw: np.ndarray,
@@ -628,6 +703,8 @@ def build_browser_aligned_df(
     canvas10: np.ndarray,
     vis_pcs16: np.ndarray | None = None,
     state_prior_col: np.ndarray | None = None,
+    breed_prior_col: np.ndarray | None = None,
+    text_ridge_col: np.ndarray | None = None,
 ) -> pd.DataFrame:
     """
     Mirrors `buildAdoptionFeatureMap` in `D:/kaggle/web/src/lib/adoptionTrees.ts` CHARACTER-FOR-CHARACTER.
@@ -689,6 +766,8 @@ def build_browser_aligned_df(
 
     is_kv = np.isin(df["State"].fillna(0).astype(int).values, list(KLANG_VALLEY)).astype(np.float64)
     sp_prior = state_prior_col if state_prior_col is not None else np.where(is_kv == 1, 0.248, 0.345)
+    bp_prior = breed_prior_col if breed_prior_col is not None else np.full(len(df), 0.28, dtype=np.float64)
+    tr_score = text_ridge_col if text_ridge_col is not None else np.zeros(len(df), dtype=np.float64)
 
     out = pd.DataFrame({
         "is_dog": is_dog,
@@ -727,6 +806,8 @@ def build_browser_aligned_df(
         "is_klang_valley": is_kv,
         "state_id": state_id,
         "state_prior_ls": sp_prior,
+        "breed1_prior_ls": bp_prior,
+        "text_ridge_logit": tr_score,
         "photo_amt_capped": np.minimum(15.0, photos),
         "no_photo": (photos == 0).astype(np.float64),
         "photos_ge3": (photos >= 3).astype(np.float64),
@@ -1177,12 +1258,12 @@ def main() -> None:
     paw_flags = pf[flag_cols].values.astype(np.float32)
 
     # 3. Train High-Capacity Teacher Ensemble (ConvNeXt-Tiny + Swin-Tiny) + Distilled ONNX Student
-    log("Phase 1A: Training 5-fold ConvNeXt-Tiny teacher...")
-    res_cnx = train_pawpularity_backbone("convnext_tiny.fb_in22k_ft_in1k", paw_imgs, paw_y, paw_flags, paw_folds, epochs=4, bs=64, lr=1.3e-4)
+    log("Phase 1A: Training 5-fold ConvNeXt-Tiny teacher (5 epochs)...")
+    res_cnx = train_pawpularity_backbone("convnext_tiny.fb_in22k_ft_in1k", paw_imgs, paw_y, paw_flags, paw_folds, epochs=5, bs=64, lr=1.3e-4)
     log(f"ConvNeXt-Tiny 5-fold OOF RMSE={res_cnx['rmse']} Spearman={res_cnx['spearman']} FlagAUC={res_cnx['flags_macro_auc']}")
 
-    log("Phase 1B: Training 5-fold Swin-Tiny teacher...")
-    res_swin = train_pawpularity_backbone("swin_tiny_patch4_window7_224", paw_imgs, paw_y, paw_flags, paw_folds, epochs=4, bs=64, lr=1.0e-4)
+    log("Phase 1B: Training 5-fold Swin-Tiny teacher (5 epochs)...")
+    res_swin = train_pawpularity_backbone("swin_tiny_patch4_window7_224", paw_imgs, paw_y, paw_flags, paw_folds, epochs=5, bs=64, lr=1.0e-4)
     log(f"Swin-Tiny 5-fold OOF RMSE={res_swin['rmse']} Spearman={res_swin['spearman']} FlagAUC={res_swin['flags_macro_auc']}")
 
     ens_paw_oof = 0.55 * res_cnx["oof_paw"] + 0.45 * res_swin["oof_paw"]
@@ -1190,9 +1271,9 @@ def main() -> None:
     ens_paw_sp = round(float(spearmanr(paw_y, ens_paw_oof).statistic), 4)
     log(f"Teacher Ensemble (ConvNeXt+Swin) Pawpularity 5F OOF RMSE={ens_paw_rmse} Spearman={ens_paw_sp}")
 
-    log("Phase 1C: Training distilled MobileNetV3-Large student on Pawpularity...")
+    log("Phase 1C: Training distilled MobileNetV3-Large student on Pawpularity (7 epochs)...")
     res_stu_paw = train_pawpularity_backbone(
-        "mobilenetv3_large_100", paw_imgs, paw_y, paw_flags, paw_folds, epochs=5, bs=64, lr=2.2e-4, teacher_oof=ens_paw_oof
+        "mobilenetv3_large_100", paw_imgs, paw_y, paw_flags, paw_folds, epochs=7, bs=64, lr=2.2e-4, teacher_oof=ens_paw_oof
     )
 
     # 4. Decode cover photos of PetFinder Adoption train listings for multi-modal fusion + species head + Twin Index
@@ -1269,18 +1350,30 @@ def main() -> None:
     tf_desc = TfidfVectorizer(max_features=12000, ngram_range=(1, 2), min_df=3, sublinear_tf=True)
     tf_gcp = TfidfVectorizer(max_features=4000, ngram_range=(1, 1), min_df=3)
 
-    # Fold-pure State priors for Browser Multimodal LightGBM + Server Models
+    # Fold-pure State & Breed priors + Bilingual Text Ridge for Browser Multimodal LightGBM
     global_ls_rate = float(y_ls.mean())
     oof_state_prior = np.full(len(ad), global_ls_rate, dtype=np.float64)
+    oof_breed_prior = np.full(len(ad), global_ls_rate, dtype=np.float64)
     for f in range(N_SPLITS):
         tr, va = fold_ids != f, fold_ids == f
         st_grp = ad.iloc[tr].groupby("State")["AdoptionSpeed"].agg(lambda s: ((s == 4).sum() + 10 * global_ls_rate) / (len(s) + 10))
         oof_state_prior[va] = ad.iloc[va]["State"].map(st_grp).fillna(global_ls_rate).values
+        br_grp = ad.iloc[tr].groupby("Breed1")["AdoptionSpeed"].agg(lambda s: ((s == 4).sum() + 15 * global_ls_rate) / (len(s) + 15))
+        oof_breed_prior[va] = ad.iloc[va]["Breed1"].map(br_grp).fillna(global_ls_rate).values
 
-    X_browser = build_browser_aligned_df(ad, full_paw, full_flags, full_dog, ad_c10, vis_pcs16, oof_state_prior)
+    oof_text_z, full_text_z, text_ridge_bundle = fit_browser_text_ridge_oof(
+        ad["Name"].fillna("").astype(str).values,
+        ad["Description"].fillna("").astype(str).values,
+        y_ls,
+        fold_ids,
+    )
+
+    X_browser = build_browser_aligned_df(
+        ad, full_paw, full_flags, full_dog, ad_c10, vis_pcs16, oof_state_prior, oof_breed_prior, oof_text_z
+    )
 
     # Rung 1: Leaky random SKF baseline (proof of leakage risk)
-    X_tab_only = X_browser[[c for c in X_browser.columns if not c.startswith(("vision_", "canvas_", "vis_pc_")) and c != "state_prior_ls"]].copy()
+    X_tab_only = X_browser[[c for c in X_browser.columns if not c.startswith(("vision_", "canvas_", "vis_pc_")) and c not in ("state_prior_ls", "breed1_prior_ls", "text_ridge_logit")]].copy()
     oof_leaky = np.zeros(len(ad))
     for tr, va in StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=42).split(X_tab_only, y_ls):
         m = lgb.LGBMClassifier(n_estimators=500, learning_rate=0.03, num_leaves=23, min_child_samples=35, random_state=SEED, verbose=-1, n_jobs=4)
@@ -1342,8 +1435,17 @@ def main() -> None:
 
     # Fit final 220-tree deployable Browser Multimodal LightGBM on all train with median fold calibrator params
     full_st_grp = ad.groupby("State")["AdoptionSpeed"].agg(lambda s: ((s == 4).sum() + 10 * global_ls_rate) / (len(s) + 10))
+    full_br_grp = ad.groupby("Breed1")["AdoptionSpeed"].agg(lambda s: ((s == 4).sum() + 15 * global_ls_rate) / (len(s) + 15))
     X_browser_deploy = build_browser_aligned_df(
-        ad, full_paw, full_flags, full_dog, ad_c10, vis_pcs16, ad["State"].map(full_st_grp).fillna(global_ls_rate).values
+        ad,
+        full_paw,
+        full_flags,
+        full_dog,
+        ad_c10,
+        vis_pcs16,
+        ad["State"].map(full_st_grp).fillna(global_ls_rate).values,
+        ad["Breed1"].map(full_br_grp).fillna(global_ls_rate).values,
+        full_text_z,
     )
     deploy_lgb = lgb.LGBMClassifier(
         n_estimators=220, learning_rate=0.032, num_leaves=19, max_depth=5,
@@ -1515,6 +1617,29 @@ def main() -> None:
             "auc": round(auc_s, 4),
         })
 
+    # Honest OOF Error-Analysis Audit (Failure Modes documented for clinical/product safety)
+    err_abs = np.abs(y_ls - oof_browser_cal)
+    desc_low = ad["Description"].fillna("").str.lower()
+    err_cohorts = [
+        ("Large Litters (Quantity >= 4)", ad["Quantity"].fillna(1).values >= 4, "Multi-pet litter outcomes bifurcate when split off-platform."),
+        ("Urgent Off-Platform WhatsApp Calls", desc_low.str.contains(r"\b(?:urgent|whatsapp|asap|call|01\d)\b", regex=True).values & (ad["Age"].values <= 4), "High urgency tone correlates with fast offline rescues despite risk cues."),
+        ("Missing Photos (PhotoAmt = 0)", ad["PhotoAmt"].fillna(0).values == 0, "Absence of ONNX vision signals increases uncertainty variance."),
+        ("Unsure Vaccination/Sterilization (=3)", ((ad["Vaccinated"].values == 3) | (ad["Sterilized"].values == 3)), "Missing intake clinic history shifts variance to metadata priors."),
+    ]
+    error_analysis = []
+    for lbl, mask, diagnosis in err_cohorts:
+        if mask.any():
+            fp_rate = float(((oof_browser_cal[mask] >= 0.5) & (y_ls[mask] == 0)).mean() * 100)
+            fn_rate = float(((oof_browser_cal[mask] < 0.3) & (y_ls[mask] == 1)).mean() * 100)
+            error_analysis.append({
+                "cohort": lbl,
+                "n": int(mask.sum()),
+                "meanAbsError": round(float(err_abs[mask].mean()), 4),
+                "falseAlarmPct": round(fp_rate, 1),
+                "missedRiskPct": round(fn_rate, 1),
+                "diagnosis": diagnosis,
+            })
+
     # Anonymized 180 Shelter Twin Prototypes (cluster centroids ONLY — ZERO raw PetIDs/RescuerIDs/descriptions)
     log("Building 180 Anonymized Shelter Twin Archetypes (KMeans cluster centroids)...")
     nicknames = [
@@ -1591,8 +1716,13 @@ def main() -> None:
             "right_child": compact_tree_node(node["right_child"]),
         }
 
+    breed_prior_json = {
+        str(int(k)): round(float(v), 4)
+        for k, v in full_br_grp.items()
+    }
+
     edge_bundle = {
-        "version": "FurGood-v1.0-Browser-Multimodal-LightGBM",
+        "version": "FurGood-v2.0-Browser-Multimodal-LightGBM",
         "featureNames": feature_names_js,
         "nFeatures": len(feature_names_js),
         "trees": [
@@ -1613,6 +1743,9 @@ def main() -> None:
             "coef": [round(float(x), 5) for x in np.mean(pill_coefs, axis=0)],
         },
         "statePrior": state_prior_json,
+        "breedPrior": breed_prior_json,
+        "breedGlobalPrior": round(global_ls_rate, 4),
+        "textRidge": text_ridge_bundle,
     }
 
     bipartite_summary, bot_export = run_70day_bipartite_sybil(SEED)
@@ -1668,6 +1801,7 @@ def main() -> None:
             reverse=True,
         )[:18],
         "subgroupParity": subgroups,
+        "errorAnalysisAudit": error_analysis,
         "calibrationBins": cal_bins,
         "confoundingAudit": conf_rows,
         "unitEconomicsBom": bom_rows,

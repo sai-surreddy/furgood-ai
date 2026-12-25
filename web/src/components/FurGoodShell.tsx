@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Camera,
   Cpu,
+  ExternalLink,
   Flame,
   Globe,
   HeartHandshake,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import type { EdgeAdoptionModelBundle } from "@/lib/adoptionTrees";
@@ -340,13 +343,13 @@ export default function FurGoodShell() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFFBF4] pb-16">
+    <div className="min-h-screen pb-24 md:pb-16">
       {/* Top Editorial Navigation Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E5DEC9] bg-[#FFFBF4]/95 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="fg-header-glass sticky top-0 z-30">
+        <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F2F28] text-[#FBBF24] shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F2F28] to-[#0D9488] text-[#FDE68A] shadow-sm ring-1 ring-black/5">
                 <HeartHandshake className="h-5 w-5" />
               </div>
               <div>
@@ -354,23 +357,28 @@ export default function FurGoodShell() {
                   <span className="font-display text-lg font-extrabold tracking-tight text-[#0F2F28]">
                     FurGood AI
                   </span>
-                  <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-[10px] font-bold text-teal-900">
+                  <span className="rounded-full bg-teal-100/90 px-2 py-0.5 font-mono text-[10px] font-bold text-teal-900">
                     PETFINDER.MY
                   </span>
+                  <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900 lg:inline-flex">
+                    EDGE v2
+                  </span>
                 </div>
-                <p className="text-[11px] text-[#4B5563]">
-                  Client-Side ONNX Vision + Multimodal LightGBM · Zero-Cost Edge Deployment
+                <p className="hidden text-[11px] text-[#4B5563] sm:block">
+                  {lang === "bm"
+                    ? "Visi ONNX Pelayar + LightGBM Multimodal · Kos Pelayan $0.00"
+                    : "Browser ONNX Vision + Multimodal LightGBM · $0.00 AI Compute"}
                 </p>
               </div>
             </div>
 
             {/* Live Status Pills & Bilingual Switch */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden items-center gap-1.5 rounded-full border border-[#D6CFC2] bg-white px-3 py-1 font-mono text-[11px] font-semibold text-[#0F2F28] sm:inline-flex">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="hidden items-center gap-1.5 rounded-full border border-[#D6CFC2] bg-white/90 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0F2F28] lg:inline-flex">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     baselineVision.backend === "wasm-onnx"
-                      ? "bg-emerald-500"
+                      ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]"
                       : "bg-amber-500"
                   }`}
                 />
@@ -381,19 +389,33 @@ export default function FurGoodShell() {
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[11px] font-bold text-emerald-900">
+              <div
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold ${
+                  botVerdict.isFlaggedBot
+                    ? "border-rose-200 bg-rose-50 text-rose-900"
+                    : "border-emerald-200 bg-emerald-50/90 text-emerald-900"
+                }`}
+              >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Trust {botVerdict.trustScore}%</span>
+                <span className="tabular-nums">Trust {botVerdict.trustScore}%</span>
               </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F2F28] px-3 py-1 font-mono text-[11px] font-bold text-[#FDE68A]">
-                <span>Sandbox Pool: RM {totalNetRm.toFixed(2)}</span>
+              <div className="inline-flex items-center gap-1 rounded-full bg-[#0F2F28] px-3 py-1 font-mono text-[11px] font-bold text-[#FDE68A] shadow-sm">
+                <span className="tabular-nums">Pool: RM {totalNetRm.toFixed(2)}</span>
               </div>
+
+              <Link
+                href="/sandbox"
+                className="hidden items-center gap-1 rounded-full border border-teal-300 bg-teal-50/80 px-2.5 py-1 text-[11px] font-bold text-teal-950 transition hover:bg-teal-100 sm:inline-flex"
+              >
+                <span>{lang === "bm" ? "Halaman Demo" : "Host Sandbox"}</span>
+                <ExternalLink className="h-3 w-3" />
+              </Link>
 
               <button
                 type="button"
                 onClick={() => setLang((l) => (l === "en" ? "bm" : "en"))}
-                className="inline-flex items-center gap-1 rounded-full border border-[#D6CFC2] bg-white px-2.5 py-1 text-xs font-bold text-[#0F2F28] hover:bg-[#F5EFE6]"
+                className="inline-flex items-center gap-1 rounded-full border border-[#D6CFC2] bg-white px-2.5 py-1 text-xs font-bold text-[#0F2F28] transition hover:bg-[#F5EFE6]"
                 title="Switch English / Bahasa Melayu"
               >
                 <Globe className="h-3.5 w-3.5 text-[#0D9488]" />
@@ -402,8 +424,8 @@ export default function FurGoodShell() {
             </div>
           </div>
 
-          {/* 4 Main Hub Tabs */}
-          <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+          {/* 4 Main Hub Tabs (Desktop / Tablet) */}
+          <nav className="mt-2.5 hidden gap-1.5 overflow-x-auto pb-0.5 md:flex">
             {navTabs.map((t) => {
               const active = activeTab === t.id;
               return (
@@ -411,10 +433,10 @@ export default function FurGoodShell() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-[#0F2F28] text-[#FDE68A] shadow-sm"
-                      : "bg-[#F3ECE0] text-[#0F2F28] hover:bg-[#E7DEC9]"
+                      : "bg-[#F2EAE0]/90 text-[#0F2F28] hover:bg-[#E7DEC9]"
                   }`}
                 >
                   {t.icon}
@@ -426,88 +448,172 @@ export default function FurGoodShell() {
         </div>
       </header>
 
+      {/* Compact Editorial Proof Ribbon */}
+      <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6DFD2] bg-white/75 px-4 py-2 text-[11px] shadow-xs backdrop-blur-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#374151]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F2F28]">
+              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+              {lang === "bm"
+                ? "Diaudit pada 14,993 profil PetFinder.my + 9,912 foto Pawpularity"
+                : "Audited on 14,993 PetFinder.my listings + 9,912 Pawpularity portraits"}
+            </span>
+            <span className="font-mono text-teal-900 font-semibold">
+              50.8% solo-rescuer focus · 0 RescuerID overlap
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+            <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-900 border border-emerald-200">
+              Edge AUC 0.7684 · ECE 0.0077
+            </span>
+            <span className="rounded-md bg-amber-50 px-2 py-0.5 font-bold text-amber-900 border border-amber-200">
+              99.8–100% Margin Saved
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Active Workspace Body */}
-      <main className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
+      <main className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
         {activeTab === "studio" && (
-          <StudioTwinTab
-            lang={lang}
-            activeSampleId={activeSampleId}
-            activeImageUrl={activeImageUrl}
-            enhancedImageUrl={enhancedImageUrl}
-            activePreset={activePreset}
-            baselineVision={baselineVision}
-            enhancedVision={enhancedVision}
-            canvasMetrics={canvasMetrics}
-            imageAudit={imageAudit}
-            twins={matchedTwins}
-            antiAbuse={antiAbuse}
-            isProcessing={isProcessing}
-            onSelectSample={handleSelectSample}
-            onUploadFile={handleUploadFile}
-            onSelectPreset={(p) => {
-              liveTelemetry.markUploadOrInteraction();
-              setActivePreset(p);
-            }}
-            onLogSandboxTransaction={logTransaction}
-            onSendToTriage={() => setActiveTab("triage")}
-          />
+          <div className="fg-tab-panel">
+            <StudioTwinTab
+              lang={lang}
+              activeSampleId={activeSampleId}
+              activeImageUrl={activeImageUrl}
+              enhancedImageUrl={enhancedImageUrl}
+              activePreset={activePreset}
+              baselineVision={baselineVision}
+              enhancedVision={enhancedVision}
+              canvasMetrics={canvasMetrics}
+              imageAudit={imageAudit}
+              twins={matchedTwins}
+              antiAbuse={antiAbuse}
+              isProcessing={isProcessing}
+              onSelectSample={handleSelectSample}
+              onUploadFile={handleUploadFile}
+              onSelectPreset={(p) => {
+                liveTelemetry.markUploadOrInteraction();
+                setActivePreset(p);
+              }}
+              onLogSandboxTransaction={logTransaction}
+              onSendToTriage={() => setActiveTab("triage")}
+            />
+          </div>
         )}
 
         {activeTab === "duel" && (
-          <RescueDuelTab
-            lang={lang}
-            botVerdict={botVerdict}
-            ledgerEntries={ledgerEntries}
-            onRecordInteraction={() => liveTelemetry.markUploadOrInteraction()}
-            onClaimMatch={async (score, total) => {
-              const ok = await logTransaction({
-                type: "duel_match",
-                petName: `Daily Rescue Duel (${score}/${total} verified)`,
-                stateName: "Pulau Pinang",
-                grossRm: 2,
-              });
-              return ok;
-            }}
-          />
+          <div className="fg-tab-panel">
+            <RescueDuelTab
+              lang={lang}
+              botVerdict={botVerdict}
+              ledgerEntries={ledgerEntries}
+              onRecordInteraction={() => liveTelemetry.markUploadOrInteraction()}
+              onClaimMatch={async (score, total) => {
+                const ok = await logTransaction({
+                  type: "duel_match",
+                  petName: `Daily Rescue Duel (${score}/${total} verified)`,
+                  stateName: "Pulau Pinang",
+                  grossRm: 2,
+                });
+                return ok;
+              }}
+            />
+          </div>
         )}
 
         {activeTab === "triage" && (
-          <RescuerWidgetTab
-            lang={lang}
-            pet={pet}
-            vision={
-              activePreset !== "original" && enhancedVision
-                ? enhancedVision
-                : baselineVision
-            }
-            canvasMetrics={canvasMetrics}
-            activeImageUrl={enhancedImageUrl || activeImageUrl}
-            activePreset={activePreset}
-            edgeBundle={edgeBundle}
-            onChangePet={setPet}
-            onApplyStudioGlow={() => {
-              liveTelemetry.markUploadOrInteraction();
-              setActivePreset("studio_glow");
-            }}
-            onLogTriagePledge={(petName, stateName, grossRm) =>
-              logTransaction({
-                type: "rescue_triage",
-                petName,
-                stateName,
-                grossRm,
-              })
-            }
-          />
+          <div className="fg-tab-panel">
+            <RescuerWidgetTab
+              lang={lang}
+              pet={pet}
+              vision={
+                activePreset !== "original" && enhancedVision
+                  ? enhancedVision
+                  : baselineVision
+              }
+              canvasMetrics={canvasMetrics}
+              activeImageUrl={enhancedImageUrl || activeImageUrl}
+              activePreset={activePreset}
+              edgeBundle={edgeBundle}
+              onChangePet={setPet}
+              onApplyStudioGlow={() => {
+                liveTelemetry.markUploadOrInteraction();
+                setActivePreset("studio_glow");
+              }}
+              onLogTriagePledge={(petName, stateName, grossRm) =>
+                logTransaction({
+                  type: "rescue_triage",
+                  petName,
+                  stateName,
+                  grossRm,
+                })
+              }
+            />
+          </div>
         )}
 
         {activeTab === "audit" && (
-          <AuditCostLabTab
-            lang={lang}
-            metrics={metricsJson}
-            antiAbuse={antiAbuse}
-          />
+          <div className="fg-tab-panel">
+            <AuditCostLabTab
+              lang={lang}
+              metrics={metricsJson}
+              antiAbuse={antiAbuse}
+            />
+          </div>
         )}
       </main>
+
+      {/* Clean Attribution Footer */}
+      <footer className="mx-auto mt-10 max-w-7xl border-t border-[#E6DFD2] px-4 pt-5 text-xs text-[#6B7280] sm:px-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <strong className="text-[#0F2F28]">FurGood AI</strong> · Built for{" "}
+            <span className="font-semibold text-[#0F2F28]">PetFinder.my - AI Fur Good</span> using synthetic portraits &amp; anonymized cohort centroids (zero raw listings exposed). Licensed MIT / Apache 2.0 / CC BY 4.0.
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-semibold text-[#0D9488]">
+            <Link href="/sandbox" className="hover:underline">
+              PetFinder Host Sandbox
+            </Link>
+            <a
+              href="https://www.kaggle.com/code/saisurreddy/furgood-ai-verification-showcase"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:underline"
+            >
+              Kaggle Notebook
+            </a>
+            <a
+              href="https://github.com/sai-surreddy/furgood-ai"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:underline"
+            >
+              GitHub Source
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Tab Dock */}
+      <nav className="fg-header-glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-[#E6DFD2] p-1.5 md:hidden">
+        {navTabs.map((t) => {
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10px] font-bold transition ${
+                active ? "bg-[#0F2F28] text-[#FDE68A]" : "text-[#0F2F28]"
+              }`}
+            >
+              {t.icon}
+              <span className="truncate px-1">{t.id === "studio" ? "Studio" : t.id === "duel" ? "Duel" : t.id === "triage" ? "Triage" : "Audit"}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

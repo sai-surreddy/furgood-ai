@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  BarChart3,
   Check,
   Code2,
   Copy,
   Download,
+  ExternalLink,
   HeartPulse,
   MapPin,
   Sparkles,
@@ -449,18 +452,83 @@ export default function RescuerWidgetTab({
 
             {/* 5-Bucket Survival Probability Bars */}
             <div className="mt-4">
-              <div className="text-xs font-semibold text-[#4B5563]">
-                Ordinal Adoption Speed Forecast (5 Buckets)
+              <div className="flex items-center justify-between text-xs font-semibold text-[#4B5563]">
+                <span>Ordinal Adoption Speed Forecast (Weibull Trajectory)</span>
+                <span className="font-mono text-[10px] text-[#0D9488]">Sum = 100%</span>
               </div>
               <div className="mt-2 grid grid-cols-5 gap-1.5 text-center">
-                {risk.classProbs5.map((prob, idx) => (
-                  <div key={HEALTH_BUCKETS[idx]} className="rounded-lg bg-[#FFFBF4] p-2 border border-[#EFEAE0]">
-                    <div className="text-[10px] text-[#6B7280]">{HEALTH_BUCKETS[idx]}</div>
-                    <div className="font-mono text-xs font-bold text-[#0F2F28]">
-                      {(prob * 100).toFixed(0)}%
+                {risk.classProbs5.map((prob, idx) => {
+                  const pctVal = Math.round(prob * 100);
+                  const isTail = idx === 4;
+                  return (
+                    <div
+                      key={HEALTH_BUCKETS[idx]}
+                      className={`rounded-lg border p-2 ${
+                        isTail ? "border-amber-200 bg-amber-50/70" : "border-[#EFEAE0] bg-[#FFFBF4]"
+                      }`}
+                    >
+                      <div className="text-[10px] text-[#6B7280]">{HEALTH_BUCKETS[idx]}</div>
+                      <div className="mt-1.5 flex h-10 items-end justify-center">
+                        <div
+                          className={`w-4 rounded-t-sm transition-all ${isTail ? "bg-amber-500" : "bg-[#0D9488]"}`}
+                          style={{ height: `${Math.max(12, Math.min(100, pctVal * 2.2))}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 font-mono text-xs font-bold tabular-nums text-[#0F2F28]">
+                        {pctVal}%
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Live Pure-JS Multimodal Driver Attribution (Waterfall) */}
+            <div className="mt-4 rounded-xl border border-[#E6DFD2] bg-[#FFFBF4] p-3.5">
+              <div className="flex items-center justify-between">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F2F28]">
+                  <BarChart3 className="h-3.5 w-3.5 text-[#0D9488]" />
+                  {lang === "bm"
+                    ? "Penjelasan Ciri Model Sebenar (Log-Odds)"
+                    : "Live Model Explainability (Exact Tree Margin Drivers)"}
+                </h4>
+                <span className="font-mono text-[10px] text-[#6B7280]">&lt;0.8ms local JS</span>
+              </div>
+              <div className="mt-2.5 space-y-2">
+                {risk.featureDrivers.map((d) => {
+                  const mag = Math.min(100, Math.abs(d.deltaLogOdds) * 95);
+                  const increases = d.direction === "increases_wait";
+                  return (
+                    <div key={d.id} className="text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0F2F28]">
+                          {lang === "bm" ? d.labelBm : d.label}
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] font-bold tabular-nums ${
+                            increases ? "text-rose-700" : "text-emerald-700"
+                          }`}
+                        >
+                          {d.deltaLogOdds >= 0 ? `+${d.deltaLogOdds.toFixed(2)}` : d.deltaLogOdds.toFixed(2)} log-odds{" "}
+                          {increases ? "(↑ wait)" : "(↓ wait)"}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-200">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              increases ? "bg-rose-500" : "bg-emerald-600"
+                            }`}
+                            style={{ width: `${Math.max(5, mag)}%` }}
+                          />
+                        </div>
+                        <span className="hidden w-44 truncate text-[10px] text-[#6B7280] sm:inline">
+                          {d.summary}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -580,7 +648,7 @@ export default function RescuerWidgetTab({
                 step={500}
                 value={sponsorBudgetRm}
                 onChange={(e) => setSponsorBudgetRm(Number(e.target.value))}
-                className="mt-2 w-full accent-[#0D9488]"
+                className="fg-slider mt-2 w-full"
               />
             </label>
 
@@ -596,7 +664,7 @@ export default function RescuerWidgetTab({
                 step={0.05}
                 value={equityWeight}
                 onChange={(e) => setEquityWeight(Number(e.target.value))}
-                className="mt-2 w-full accent-amber-600"
+                className="fg-slider mt-2 w-full"
               />
             </label>
           </div>
@@ -656,6 +724,14 @@ export default function RescuerWidgetTab({
           <pre className="mt-4 overflow-x-auto rounded-xl bg-[#0F2F28] p-3 font-mono text-[11px] text-[#A7F3D0]">
             {embedSnippet}
           </pre>
+
+          <Link
+            href="/sandbox"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-950 transition hover:bg-teal-100"
+          >
+            <span>Open Full 6-Card PetFinder.my Directory Sandbox</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
     </div>

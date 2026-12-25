@@ -118,6 +118,7 @@ export default function StudioTwinTab({
   onSendToTriage,
 }: StudioTwinTabProps) {
   const [splitPct, setSplitPct] = useState(65);
+  const [draggingSplit, setDraggingSplit] = useState(false);
   const [supporterUnlocked, setSupporterUnlocked] = useState(false);
   const [pledgeRm, setPledgeRm] = useState(10);
   const [pledgeStatus, setPledgeStatus] = useState<string | null>(null);
@@ -140,6 +141,13 @@ export default function StudioTwinTab({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) onUploadFile(file);
+  };
+
+  const updateSplitFromClientX = (el: HTMLDivElement, clientX: number) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.round(((clientX - rect.left) / rect.width) * 100);
+    setSplitPct(Math.max(5, Math.min(95, pct)));
   };
 
   const handleMultiPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -323,41 +331,78 @@ export default function StudioTwinTab({
             ))}
           </div>
 
-          {/* Before / After Viewport */}
-          <div className="relative h-80 w-full overflow-hidden rounded-xl border border-[#E6DFD2] bg-stone-900 sm:h-96">
+          {/* Before / After Viewport (Direct Pointer-Draggable Split Curtain) */}
+          <div
+            className="relative h-80 w-full select-none overflow-hidden rounded-xl border border-[#D6CFC2] bg-stone-900 sm:h-96"
+            style={{ touchAction: activePreset !== "original" ? "none" : "auto", cursor: activePreset !== "original" ? "ew-resize" : "default" }}
+            onPointerDown={(e) => {
+              if (activePreset === "original") return;
+              setDraggingSplit(true);
+              updateSplitFromClientX(e.currentTarget, e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingSplit || activePreset === "original") return;
+              updateSplitFromClientX(e.currentTarget, e.clientX);
+            }}
+            onPointerUp={() => setDraggingSplit(false)}
+            onPointerLeave={() => setDraggingSplit(false)}
+          >
             <img
               src={activeImageUrl}
               alt="Original pet"
+              draggable={false}
               className="h-full w-full object-contain"
             />
             {enhancedImageUrl && activePreset !== "original" && (
-              <div
-                className="absolute inset-0 overflow-hidden"
-                style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-              >
-                <img
-                  src={enhancedImageUrl}
-                  alt="Enhanced pet"
-                  className="h-full w-full object-contain"
-                />
-              </div>
+              <>
+                <div
+                  className="pointer-events-none absolute inset-0 overflow-hidden"
+                  style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+                >
+                  <img
+                    src={enhancedImageUrl}
+                    alt="Enhanced pet"
+                    draggable={false}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                {/* Crisp Vertical Split Divider Line & Drag Handle */}
+                <div
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#FDE68A] shadow-[0_0_10px_rgba(0,0,0,0.65)]"
+                  style={{ left: `${splitPct}%` }}
+                >
+                  <div className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#FDE68A] bg-[#0F2F28]/95 text-xs font-extrabold text-white shadow-lg">
+                    ⇄
+                  </div>
+                </div>
+              </>
             )}
-            <div className="absolute left-3 top-3 rounded-md bg-black/65 px-2 py-1 text-[11px] font-semibold text-white">
+            <div className="pointer-events-none absolute left-3 top-3 rounded-md bg-black/70 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-xs">
               {activePreset === "original" ? "ORIGINAL" : `ENHANCED (${activePreset.replace("_", " ").toUpperCase()})`}
             </div>
+            {activePreset !== "original" && (
+              <div className="pointer-events-none absolute right-3 top-3 rounded-md bg-black/55 px-2 py-1 text-[10px] font-mono text-stone-200">
+                DRAG VIEWPORT ⇄
+              </div>
+            )}
             {baselineVision && (
-              <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg bg-[#0F2F28]/90 px-3 py-1.5 text-xs font-semibold text-white shadow">
+              <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#0F2F28]/92 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-xs">
                 <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
-                <span>
+                <span className="tabular-nums">
                   Appeal Score: {displayedVision?.pawpularity.toFixed(1) ?? baselineVision.pawpularity.toFixed(1)}/100
                 </span>
                 {deltaPaw !== 0 && (
                   <span
                     className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
-                      deltaPaw > 0 ? "bg-emerald-500/30 text-emerald-200" : "bg-rose-500/30 text-rose-200"
+                      deltaPaw > 0 ? "bg-emerald-500/30 text-emerald-200" : "bg-amber-500/25 text-amber-200"
                     }`}
                   >
                     {deltaPaw > 0 ? `+${deltaPaw}` : deltaPaw}
+                  </span>
+                )}
+                {activePreset !== "original" && (
+                  <span className="rounded bg-teal-500/25 px-1.5 py-0.5 font-mono text-[10px] text-teal-100">
+                    Highlight-Guarded ✓
                   </span>
                 )}
               </div>
@@ -373,9 +418,9 @@ export default function StudioTwinTab({
                 max={95}
                 value={splitPct}
                 onChange={(e) => setSplitPct(Number(e.target.value))}
-                className="flex-1 accent-[#0D9488]"
+                className="fg-slider flex-1"
               />
-              <span className="w-10 text-right font-mono text-xs">{splitPct}%</span>
+              <span className="w-10 text-right font-mono text-xs tabular-nums">{splitPct}%</span>
             </div>
           )}
 
