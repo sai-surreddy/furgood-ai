@@ -1,9 +1,9 @@
-.venv/
-.tmp/
-.cache/
-.tools/
-.vercel/
-data/
+/.venv/
+/.tmp/
+/.cache/
+/.tools/
+/.vercel/
+/data/
 node_modules/
 .next/
 artifacts/kaggle_run/_tmp*
