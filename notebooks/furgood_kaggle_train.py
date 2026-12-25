@@ -291,13 +291,14 @@ class MultiTaskVisionNet(nn.Module):
 
 
 class CachedUint8Dataset(Dataset):
-    def __init__(self, imgs_u8, indices, y_paw=None, y_flags=None, y_dog=None, teach_paw=None, aug=False):
+    def __init__(self, imgs_u8, indices, y_paw=None, y_flags=None, y_dog=None, teach_paw=None, teach_flags=None, aug=False):
         self.imgs_u8 = imgs_u8
         self.indices = indices
         self.y_paw = y_paw
         self.y_flags = y_flags
         self.y_dog = y_dog
         self.teach_paw = teach_paw
+        self.teach_flags = teach_flags
         self.aug = aug
 
     def __len__(self) -> int:
@@ -322,6 +323,8 @@ class CachedUint8Dataset(Dataset):
             out.append(torch.tensor(self.y_dog[pos], dtype=torch.float32))
         if self.teach_paw is not None:
             out.append(torch.tensor(self.teach_paw[pos], dtype=torch.float32))
+        if self.teach_flags is not None:
+            out.append(torch.from_numpy(self.teach_flags[pos].astype(np.float32)))
         return tuple(out)
 
 
@@ -335,6 +338,7 @@ def train_pawpularity_backbone(
     bs: int = 64,
     lr: float = 1.6e-4,
     teacher_oof: np.ndarray | None = None,
+    teacher_flags_oof: np.ndarray | None = None,
 ) -> dict:
     n = len(paw_y)
     oof_paw = np.zeros(n, dtype=np.float32)
@@ -347,7 +351,8 @@ def train_pawpularity_backbone(
         tr = np.where(fold_ids != f)[0]
         va = np.where(fold_ids == f)[0]
         tp_tr = teacher_oof[tr] if teacher_oof is not None else None
-        ds_tr = CachedUint8Dataset(imgs_u8, tr, paw_y[tr], flags_y[tr], teach_paw=tp_tr, aug=True)
+        tf_tr = teacher_flags_oof[tr] if teacher_flags_oof is not None else None
+        ds_tr = CachedUint8Dataset(imgs_u8, tr, paw_y[tr], flags_y[tr], teach_paw=tp_tr, teach_flags=tf_tr, aug=True)
         ds_va = CachedUint8Dataset(imgs_u8, va, paw_y[va], flags_y[va], aug=False)
         dl_tr = DataLoader(ds_tr, batch_size=bs, shuffle=True, num_workers=2, pin_memory=use_amp, drop_last=True)
         dl_va = DataLoader(ds_va, batch_size=bs * 2, shuffle=False, num_workers=2, pin_memory=use_amp)
@@ -372,17 +377,30 @@ def train_pawpularity_backbone(
                 x = batch[0].to(DEVICE, non_blocking=True)
                 yp = batch[1].to(DEVICE, non_blocking=True) / 100.0
                 yf = batch[2].to(DEVICE, non_blocking=True)
-                tp = batch[3].to(DEVICE, non_blocking=True) / 100.0 if tp_tr is not None else None
+                b_idx = 3
+                tp = None
+                tf = None
+                if tp_tr is not None:
+                    tp = batch[b_idx].to(DEVICE, non_blocking=True) / 100.0
+                    b_idx += 1
+                if tf_tr is not None:
+                    tf = batch[b_idx].to(DEVICE, non_blocking=True)
 
                 opt.zero_grad(set_to_none=True)
                 with torch.amp.autocast("cuda", enabled=use_amp):
                     paw_pred, flg_log, _, _ = net_wrap(x)
                 paw01 = torch.clamp(paw_pred.squeeze(-1).float() / 100.0, 1e-4, 1 - 1e-4)
                 loss = F.binary_cross_entropy(paw01, yp)
-                loss = loss + 0.15 * F.binary_cross_entropy_with_logits(flg_log.float(), yf)
+                if tf is not None:
+                    flg_target = 0.6 * yf + 0.4 * tf
+                    loss = loss + 0.20 * F.binary_cross_entropy_with_logits(flg_log.float(), flg_target)
+                else:
+                    loss = loss + 0.15 * F.binary_cross_entropy_with_logits(flg_log.float(), yf)
                 if tp is not None:
-                    loss = loss + 0.35 * F.mse_loss(paw01, tp)
+                    loss = loss + 0.35 * F.mse_loss(paw01, tp) + 0.25 * F.smooth_l1_loss(paw01, tp, beta=0.05)
                 scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(net_wrap.parameters(), 2.0)
                 scaler.step(opt)
                 scaler.update()
             sched.step()
@@ -1267,13 +1285,23 @@ def main() -> None:
     log(f"Swin-Tiny 5-fold OOF RMSE={res_swin['rmse']} Spearman={res_swin['spearman']} FlagAUC={res_swin['flags_macro_auc']}")
 
     ens_paw_oof = 0.55 * res_cnx["oof_paw"] + 0.45 * res_swin["oof_paw"]
+    ens_flags_oof = 0.50 * res_cnx["oof_flags"] + 0.50 * res_swin["oof_flags"]
     ens_paw_rmse = round(float(np.sqrt(mean_squared_error(paw_y, ens_paw_oof))), 4)
     ens_paw_sp = round(float(spearmanr(paw_y, ens_paw_oof).statistic), 4)
     log(f"Teacher Ensemble (ConvNeXt+Swin) Pawpularity 5F OOF RMSE={ens_paw_rmse} Spearman={ens_paw_sp}")
 
-    log("Phase 1C: Training distilled MobileNetV3-Large student on Pawpularity (7 epochs)...")
+    log("Phase 1C: Training distilled MobileNetV3-Large student on Pawpularity + Teacher Flags (10 epochs)...")
     res_stu_paw = train_pawpularity_backbone(
-        "mobilenetv3_large_100", paw_imgs, paw_y, paw_flags, paw_folds, epochs=7, bs=64, lr=2.2e-4, teacher_oof=ens_paw_oof
+        "mobilenetv3_large_100",
+        paw_imgs,
+        paw_y,
+        paw_flags,
+        paw_folds,
+        epochs=10,
+        bs=64,
+        lr=2.2e-4,
+        teacher_oof=ens_paw_oof,
+        teacher_flags_oof=ens_flags_oof,
     )
 
     # 4. Decode cover photos of PetFinder Adoption train listings for multi-modal fusion + species head + Twin Index
@@ -1292,8 +1320,10 @@ def main() -> None:
     ad_imgs_valid = np.stack([ad_res[i][1] for i in valid_ad_idx])
     dog_y = (ad["Type"].values == 1).astype(np.float32)
 
+    paw_teach_target = np.clip(0.25 * paw_y + 0.75 * ens_paw_oof, 1.0, 99.0).astype(np.float32)
+    paw_flags_soft = (0.60 * paw_flags + 0.40 * ens_flags_oof).astype(np.float32)
     fp16w_path, stu_paw, stu_flags, stu_dog, stu_emb, onnx_meta = train_adoption_species_and_onnx_student(
-        paw_imgs, ens_paw_oof, paw_flags, ad_imgs_valid, dog_y[valid_ad_idx], fold_ids[valid_ad_idx], res_stu_paw["fold0_state"]
+        paw_imgs, paw_teach_target, paw_flags_soft, ad_imgs_valid, dog_y[valid_ad_idx], fold_ids[valid_ad_idx], res_stu_paw["fold0_state"]
     )
     # Extract fold-0 ConvNeXt & Swin visual signals over Adoption cover photos for Server Upper-Bound Ensemble
     srv_vis_feats = np.zeros((len(ad), 14), dtype=np.float32)
@@ -1457,21 +1487,114 @@ def main() -> None:
     full_raw_z = deploy_lgb.predict(X_browser_deploy, raw_score=True)
     _, deploy_cal = fit_monotone_calibrator(full_raw_z, y_ls, full_raw_z, groups_resc)
 
-    # Verify exact Python JSON-tree traversal vs LightGBM raw_score on 50 deterministic vectors
+    # Shrink tree threshold floats cleanly & verify parity against EXACT serialized nodes
+    def compact_tree_node(node: dict) -> dict:
+        if "leaf_value" in node:
+            return {"leaf_value": round(float(node["leaf_value"]), 7)}
+        return {
+            "split_feature": int(node["split_feature"]),
+            "threshold": round(float(node["threshold"]), 8),
+            "default_left": bool(node.get("default_left", True)),
+            "left_child": compact_tree_node(node["left_child"]),
+            "right_child": compact_tree_node(node["right_child"]),
+        }
+
+    compact_main_trees = [
+        {"tree_index": i, "tree_structure": compact_tree_node(tr["tree_structure"])}
+        for i, tr in enumerate(dump_dict["tree_info"])
+    ]
+
     rng_v = np.random.default_rng(SEED + 7)
     vec_idx = rng_v.choice(np.where(has_img)[0], size=50, replace=False)
     parity_vectors = []
     max_tree_diff = 0.0
     for idx in vec_idx:
         xv = X_browser_deploy.iloc[idx].values.astype(np.float64)
+        xv_ser = np.array([round(float(v), 9) for v in xv], dtype=np.float64)
         ref_z = float(full_raw_z[idx])
-        js_z = eval_exported_trees(dump_dict["tree_info"], xv)
+        js_z = eval_exported_trees(compact_main_trees, xv_ser)
         max_tree_diff = max(max_tree_diff, abs(ref_z - js_z))
         parity_vectors.append({
-            "features": [round(float(v), 6) for v in xv],
+            "features": xv_ser.tolist(),
             "expectedRawZ": round(ref_z, 8),
         })
-    log(f"Browser Multimodal 220-Tree Parity Check (50 vectors): max_abs_diff = {max_tree_diff:.2e}")
+    log(f"Browser Multimodal 220-Tree Parity Check (50 compacted vectors): max_abs_diff = {max_tree_diff:.2e}")
+
+    # Rung 4B (v5 Upgrade): Native 5-Class Ordinal Cumulative Hazard Forecaster (Same Day, 1-7d, 8-30d, 31-90d, >100d)
+    log("Phase 2A-Ordinal: Training 5-Fold Cumulative Ordinal Horizon stages (Speed >= 1, >= 2, >= 3)...")
+    oof_ord_cut = {4: oof_browser_cal}
+    ord_cut_aucs = {"eq4": round(float(roc_auc_score(y_ls, oof_browser_cal)), 5)}
+    ordinal_stages_export = []
+    for cutoff in (1, 2, 3):
+        yk = (y_speed >= cutoff).astype(int)
+        oof_k_z = np.zeros(len(ad))
+        for f in range(N_SPLITS):
+            tr, va = np.where(fold_ids != f)[0], np.where(fold_ids == f)[0]
+            in_z_k = np.zeros(len(tr))
+            va_z_k = np.zeros(len(va))
+            for itr, iva in GroupKFold(n_splits=3).split(tr, groups=groups_resc[tr]):
+                mk = lgb.LGBMClassifier(
+                    n_estimators=80, learning_rate=0.045, num_leaves=13, max_depth=4,
+                    min_child_samples=50, subsample=0.82, subsample_freq=1, colsample_bytree=0.78,
+                    reg_alpha=1.0, reg_lambda=3.0, random_state=SEED + 100 + cutoff * 10 + f,
+                    verbose=-1, n_jobs=4,
+                )
+                mk.fit(X_browser.iloc[tr[itr]], yk[tr[itr]])
+                in_z_k[iva] = mk.predict(X_browser.iloc[tr[iva]], raw_score=True)
+                va_z_k += mk.predict(X_browser.iloc[va], raw_score=True) / 3.0
+            lr_k = LogisticRegression(C=2.0).fit(in_z_k.reshape(-1, 1), yk[tr])
+            oof_k_z[va] = expit(lr_k.coef_[0][0] * va_z_k + lr_k.intercept_[0])
+        oof_ord_cut[cutoff] = oof_k_z
+        ord_cut_aucs[f"ge{cutoff}"] = round(float(roc_auc_score(yk, oof_k_z)), 5)
+
+        deploy_k = lgb.LGBMClassifier(
+            n_estimators=80, learning_rate=0.045, num_leaves=13, max_depth=4,
+            min_child_samples=50, subsample=0.82, subsample_freq=1, colsample_bytree=0.78,
+            reg_alpha=1.0, reg_lambda=3.0, random_state=SEED + 100 + cutoff,
+            verbose=-1, n_jobs=4,
+        )
+        deploy_k.fit(X_browser_deploy, yk)
+        raw_k = deploy_k.predict(X_browser_deploy, raw_score=True)
+        lr_full_k = LogisticRegression(C=2.0).fit(raw_k.reshape(-1, 1), yk)
+        dump_k = deploy_k.booster_.dump_model()
+        ordinal_stages_export.append({
+            "cutoff": cutoff,
+            "label": f"ge_{cutoff}",
+            "plattCoef": round(float(lr_full_k.coef_[0][0]), 6),
+            "plattIntercept": round(float(lr_full_k.intercept_[0]), 6),
+            "treeInfoRaw": dump_k["tree_info"],
+        })
+
+    # Enforce monotonic cumulative envelope anchored on exact calibrated P(>100d)
+    c4_m = np.clip(oof_ord_cut[4], 1e-4, 1 - 1e-4)
+    c3_m = np.maximum(oof_ord_cut[3], c4_m)
+    c2_m = np.maximum(oof_ord_cut[2], c3_m)
+    c1_m = np.maximum(oof_ord_cut[1], c2_m)
+    oof_p5 = np.column_stack([
+        np.clip(1.0 - c1_m, 1e-4, 1.0),
+        np.clip(c1_m - c2_m, 1e-4, 1.0),
+        np.clip(c2_m - c3_m, 1e-4, 1.0),
+        np.clip(c3_m - c4_m, 1e-4, 1.0),
+        np.clip(c4_m, 1e-4, 1.0),
+    ])
+    oof_p5 = oof_p5 / oof_p5.sum(axis=1, keepdims=True)
+    ord_logloss = round(float(log_loss(y_speed, oof_p5, labels=[0, 1, 2, 3, 4])), 5)
+    # Expected-bucket nearest class & discrete QWK on OOF RescuerID CV
+    exp_cls = np.clip(np.rint(oof_p5 @ np.array([0.0, 1.0, 2.0, 3.0, 4.0])).astype(int), 0, 4)
+    ord_qwk = round(float(cohen_kappa_score(y_speed, exp_cls, weights="quadratic")), 4)
+
+    # Compare against prior empirical heuristic bucket distribution from v4
+    is_dog_b = (ad["Type"].values == 1)
+    rem_h = 1.0 - c4_m
+    fr_h = np.where(is_dog_b, 0.36, 0.44)
+    hp0 = rem_h * 0.04
+    hp1 = rem_h * fr_h * 0.55
+    hp2 = rem_h * 0.33
+    hp3 = np.maximum(0.01, rem_h - hp0 - hp1 - hp2)
+    heur_p5 = np.column_stack([hp0, hp1, hp2, hp3, c4_m])
+    heur_p5 = heur_p5 / heur_p5.sum(axis=1, keepdims=True)
+    heur_logloss = round(float(log_loss(y_speed, heur_p5, labels=[0, 1, 2, 3, 4])), 5)
+    log(f"Ordinal 5-Class Horizon OOF | QWK={ord_qwk} | LogLoss={ord_logloss} vs Heuristic={heur_logloss} | Cutoffs={ord_cut_aucs}")
 
     # Rung 5: Full Server Multimodal Ensemble (Browser + ConvNeXt/Swin + GCP JSON + TFIDF-SVD + CatBoost + XGB + LGB)
     log("Phase 2B: Training Server Upper-Bound Ensemble (ConvNeXt/Swin + LightGBM + CatBoost + XGBoost + GCP JSON + SVD)...")
@@ -1704,34 +1827,34 @@ def main() -> None:
             "klangValley": int(st_id) in KLANG_VALLEY,
         }
 
-    # Shrink tree threshold floats cleanly in dump_model output
-    def compact_tree_node(node: dict) -> dict:
-        if "leaf_value" in node:
-            return {"leaf_value": round(float(node["leaf_value"]), 7)}
-        return {
-            "split_feature": int(node["split_feature"]),
-            "threshold": round(float(node["threshold"]), 6),
-            "default_left": bool(node.get("default_left", True)),
-            "left_child": compact_tree_node(node["left_child"]),
-            "right_child": compact_tree_node(node["right_child"]),
-        }
-
     breed_prior_json = {
         str(int(k)): round(float(v), 4)
         for k, v in full_br_grp.items()
     }
 
+    ordinal_stages_clean = [
+        {
+            "cutoff": st["cutoff"],
+            "label": st["label"],
+            "plattCoef": st["plattCoef"],
+            "plattIntercept": st["plattIntercept"],
+            "trees": [
+                {
+                    "tree_index": i,
+                    "tree_structure": compact_tree_node(tr["tree_structure"]),
+                }
+                for i, tr in enumerate(st["treeInfoRaw"])
+            ],
+        }
+        for st in ordinal_stages_export
+    ]
+
     edge_bundle = {
-        "version": "FurGood-v2.0-Browser-Multimodal-LightGBM",
+        "version": "FurGood-v5.0-Browser-Multimodal-Ordinal-LightGBM",
         "featureNames": feature_names_js,
         "nFeatures": len(feature_names_js),
-        "trees": [
-            {
-                "tree_index": i,
-                "tree_structure": compact_tree_node(tr["tree_structure"]),
-            }
-            for i, tr in enumerate(dump_dict["tree_info"])
-        ],
+        "trees": compact_main_trees,
+        "ordinalStages": ordinal_stages_clean,
         "visualPca": {
             "mean": [round(float(x), 6) for x in pca16.mean_],
             "components": [[round(float(c), 6) for c in row] for row in pca16.components_],
@@ -1792,6 +1915,13 @@ def main() -> None:
         },
         "faq772118CpuRetrainSec": faq_retrain_sec,
         "treeParityMaxAbsDiff": float(f"{max_tree_diff:.2e}"),
+        "ordinalHorizonBenchmark": {
+            "qwkOOF": ord_qwk,
+            "multiClassLogLossOOF": ord_logloss,
+            "heuristicBaselineLogLoss": heur_logloss,
+            "logLossGain": round(float(heur_logloss - ord_logloss), 5),
+            "cutoffsAuc": ord_cut_aucs,
+        },
         "topFeatureImportances": sorted(
             [
                 {"feature": n, "gain": round(float(g), 1)}
