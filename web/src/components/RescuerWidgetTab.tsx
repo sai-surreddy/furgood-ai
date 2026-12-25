@@ -173,7 +173,7 @@ export default function RescuerWidgetTab({
     }
   };
 
-  const embedSnippet = `<div class="furgood-widget"\n  data-pet-name="${pet.name || "Shelter Pet"}" data-type="${pet.species === "dog" ? 1 : 2}"\n  data-age="${pet.ageMonths}" data-photos="${pet.photoAmt}" data-state="${stateName}"></div>\n<script src="https://furgood.vercel.app/widget.js" async></script>`;
+  const embedSnippet = `<div class="furgood-widget"\n  data-pet-name="${pet.name || "Shelter Pet"}" data-type="${pet.species === "dog" ? 1 : 2}"\n  data-age="${pet.ageMonths}" data-photos="${pet.photoAmt}" data-state="${stateName}"></div>\n<script src="https://furgood-ai.vercel.app/widget.js" async></script>`;
 
   return (
     <div className="space-y-6">

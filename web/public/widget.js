@@ -16,8 +16,8 @@
    *        data-sterilized="2"
    *        data-color1="1"
    *        data-state="Melaka"
-   *        data-hub-url="https://furgood.vercel.app"></div>
-   *   <script src="https://furgood.vercel.app/widget.js" async></script>
+   *        data-hub-url="https://furgood-ai.vercel.app"></div>
+   *   <script src="https://furgood-ai.vercel.app/widget.js" async></script>
    */
 
   // Default 7-feature logistic pill weights (synced with RescuerID-grouped PetFinder calibration;

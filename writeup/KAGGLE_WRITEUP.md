@@ -3,7 +3,7 @@
 ## Executive Summary
 Across **14,993** Malaysian shelter listings on PetFinder.my, **27.99% (4,197 animals)** wait more than 100 days (`AdoptionSpeed == 4`). Critically, **92.9% of rescuers** list five or fewer pets (accounting for **50.8%** of all animals; single-pet solo rescuers represent **25.2%** of listings)—meaning heavyweight shelter SaaS dashboards miss half of Malaysia's rescue ecosystem. Meanwhile, listings without photos suffer a **62.5%** long-stay rate versus **18.5%** with more than five photos, and regional states outside Klang Valley experience a **35.0%** long-stay rate (**58.4%** in Melaka; **42.7%** in Negeri Sembilan) versus **24.7%** in Selangor.
 
-**FurGood AI** (`https://PLACEHOLDER_VERCEL_URL`) unifies four real-world tools into one bilingual (**English / Bahasa Melayu**), privacy-first web application powered 100% in-browser by **distilled ONNX WebAssembly vision (`8.24 MB`)** and **pure-JavaScript Gradient Boosted Trees**:
+**FurGood AI** ([furgood-ai.vercel.app](https://furgood-ai.vercel.app)) unifies four real-world tools into one bilingual (**English / Bahasa Melayu**), privacy-first web application powered 100% in-browser by **distilled ONNX WebAssembly vision (`8.24 MB`)** and **pure-JavaScript Gradient Boosted Trees**:
 1. **Free AI Photo Studio & Anonymized Shelter Twins:** Instant client-side Pawpularity & 12-flag diagnostics, highlight-guarded HTML5 Canvas enhancers, 180-cluster cosine Twin matching (zero raw dataset exposure), and an **Optional *PawStudio Supporter Pass*** (multi-photo A/B ranker + downloadable Collector Card PNG) that never paywalls core welfare.
 2. **Daily Rescue Duel:** A 5-round viral Malaysian pet challenge turning adopter education and photo QA into verified micro-donations.
 3. **15-Second Solo Rescuer Triage, Equity Knapsack & Drop-In `/widget.js`:** Zero-CRM triage generating a 1080×1350 WhatsApp/IG Rescue Poster PNG, counterfactual uplift tips, state-equity allocation, and a **<10 KB Shadow-DOM `<script>` embed** for PetFinder.my.
@@ -63,7 +63,7 @@ By shipping all vision ONNX (`8.24 MB`), tree inference (`505 KB`), and poster r
 | 100,000 | 140,000 | \$1,168.00/mo | \$18.87/mo | **\$0.87/mo** | **99.93%** |
 | 1,000,000 | 1,400,000 | \$11,948.00/mo | \$150.87/mo | **\$20.00/mo** | **99.83%** |
 
-Malaysian checkout defaults to **DuitNow QR (`0.35%`)** below **`RM 285.71`** and switches to **FPX (`RM 1.00` flat)** above it (`RM 0.05` fee on a RM 15 pass vs RM 1.00).
+Malaysian checkout defaults to **DuitNow QR (`0.35%`)** below **`RM 285.71`** and switches to **FPX (`RM 1.00` flat)** above it (`RM 0.05` fee on a RM 15 pass vs RM 1.00). At 1,000 MAU, a conservative 1.5% *Supporter Pass* conversion (RM 10 avg) plus 35% *Daily Rescue Duel* RM 2 sponsor matches yields **~RM 850/mo (~USD 190/mo)** gross welfare funds against **\$0.00/mo** hosting and inference cost—over **99.8% net margin retained for animal care**. All deployment weights use open commercial-friendly licenses and browser trees retrain cleanly from fresh CSV dumps in **`1.27s` on CPU** without vendor lock-in.
 
 ---
 
@@ -71,10 +71,10 @@ Malaysian checkout defaults to **DuitNow QR (`0.35%`)** below **`RM 285.71`** an
 To protect corporate sponsor pools without blocking legitimate viral surges:
 - **Layers 1–3 (Image Gates):** Rejects blank/blurred images (`Shannon entropy < 1.8` or `Laplacian variance < 14`), near-duplicate uploads via 64-bit dHash (`Hamming <= 6`), and out-of-distribution non-pet frames via the **64-D Pet Manifold Cosine Gate** (`cosP01 = 0.4694`; all 6 sample portraits score `0.654–0.736`).
 - **Layer 4 (Behavioral + Bipartite Graph BotGuard):** Evaluates pointer angle entropy, inter-click cadence CV, dwell duration, device bursts, and automation flags locally and enforces `/api/ledger` HTTP `403` blocks. On a 70-day temporally disjoint account-device bipartite simulation (**1,426 train / 840 test components, 0 overlap**), our graph ensemble achieves **1.0000 ROC-AUC** (`100%` recall @ 1% FPR) and **0.0%** false blocks on legitimate `viral_human_surge` traffic versus **90.97%** false blocks from naive velocity limits.
-- **Data Compliance:** Zero live PetFinder.my scraping, zero exposed raw competition rows or `RescuerID`s (twins use anonymized K-Means centroids), commercial-friendly Apache 2.0 / MIT / CC BY 4.0 licensing throughout.
+- **Data Attribution & Compliance:** Derived from Kaggle's [PetFinder.my Adoption Prediction](https://www.kaggle.com/competitions/petfinder-adoption-prediction) and [Pawpularity Contest](https://www.kaggle.com/competitions/petfinder-pawpularity-score) datasets (PetFinder.my credited throughout); zero live PetFinder.my scraping, zero exposed raw rows or `RescuerID`s (twins use anonymized K-Means centroids, UI demos use synthetic portraits), MIT/Apache 2.0/CC BY 4.0 licensed.
 
 **Reproducible Links:**
-- Live Web App: `https://PLACEHOLDER_VERCEL_URL`
-- Public GitHub Repository: `https://PLACEHOLDER_GITHUB_URL`
-- Public Verification Notebook: `https://PLACEHOLDER_KAGGLE_NOTEBOOK_URL`
+- Live Web App: https://furgood-ai.vercel.app
+- Public GitHub Repository: https://github.com/sai-surreddy/furgood-ai
+- Public Verification Notebook: https://www.kaggle.com/code/saisurreddy/furgood-ai-verification-showcase
 - 3-Minute Demo Video: `https://PLACEHOLDER_YOUTUBE_URL`
