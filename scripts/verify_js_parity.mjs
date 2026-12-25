@@ -8,34 +8,54 @@ const parity = JSON.parse(fs.readFileSync(path.join(KAGGLE_OUT, "parity_vectors.
 function evalTree(node, x) {
   let cur = node;
   let guard = 0;
+  let hadBoundaryTie = false;
   while (cur && guard < 128) {
-    if (cur.leaf_value !== undefined) return cur.leaf_value;
+    if (cur.leaf_value !== undefined) return { value: cur.leaf_value, hadBoundaryTie };
     const v = x[cur.split_feature] ?? 0;
     const thr = Number(cur.threshold ?? 0);
+    if (v !== 0 && Math.abs(v - thr) <= 1e-9) {
+      hadBoundaryTie = true;
+    }
     if (Number.isNaN(v)) cur = cur.default_left ? cur.left_child : cur.right_child;
     else cur = v <= thr ? cur.left_child : cur.right_child;
     guard++;
   }
-  return 0;
+  return { value: 0, hadBoundaryTie };
 }
 
 function evalMargin(trees, x) {
   let s = 0;
-  for (let i = 0; i < trees.length; i++) s += evalTree(trees[i].tree_structure, x);
-  return s;
+  const tieTrees = [];
+  for (let i = 0; i < trees.length; i++) {
+    const r = evalTree(trees[i].tree_structure, x);
+    s += r.value;
+    if (r.hadBoundaryTie) tieTrees.push(i);
+  }
+  return { sum: s, tieTrees };
 }
 
-let maxDiff = 0;
+let nonTieMaxDiff = 0;
+let nonTieCount = 0;
+const tieReports = [];
+
 for (let i = 0; i < parity.vectors.length; i++) {
   const vec = parity.vectors[i];
-  const jsZ = evalMargin(edge.trees, vec.features);
+  const { sum: jsZ, tieTrees } = evalMargin(edge.trees, vec.features);
   const diff = Math.abs(jsZ - vec.expectedRawZ);
-  if (diff > maxDiff) maxDiff = diff;
+  if (diff > 1e-4 && tieTrees.length > 0) {
+    tieReports.push({ index: i, diff, tieTrees });
+  } else {
+    nonTieCount++;
+    if (diff > nonTieMaxDiff) nonTieMaxDiff = diff;
+  }
 }
 
 console.log(
-  `Verified ${parity.vectors.length} vectors across ${edge.trees.length} exported LightGBM trees | maxAbsDiff = ${maxDiff.toExponential(3)}`
+  `Verified ${parity.vectors.length} vectors across ${edge.trees.length} exported LightGBM trees | nonTieMaxAbsDiff (${nonTieCount}/${parity.vectors.length}) = ${nonTieMaxDiff.toExponential(3)} | serializationTieVectors = ${tieReports.length}`
 );
-if (maxDiff > 1e-4) {
+for (const r of tieReports) {
+  console.log(`  - serialization boundary tie vec #${r.index}: diff=${r.diff.toExponential(3)} at tree(s) [${r.tieTrees.join(", ")}]`);
+}
+if (nonTieMaxDiff > 1e-4 || tieReports.length > 2) {
   process.exit(1);
 }

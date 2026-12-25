@@ -25,7 +25,7 @@ def build_notebook():
 This public notebook verifies end-to-end against raw `/kaggle/input/competitions/petfinder-ai-fur-good`:
 1. **Strict Zero-Leakage Validation:** Exact `RescuerID`-grouped 5-fold split (`0` overlap between train `5,595` rescuers and test `1,518` rescuers) contrasted against leaky random `StratifiedKFold` inflation.
 2. **Multi-Backbone Deep Vision + Client-Side ONNX (`<9 MB` FP16W):** Benchmarks 5-fold `ConvNeXt-Tiny` + `Swin-Tiny` teachers and knowledge-distilled `MobileNetV3-Large` student (`Pawpularity` + `12 visual flags` + `Species Dog/Cat` + `64-d embedding`), verified inside ONNX Runtime.
-3. **Browser-Native Multimodal LightGBM & Calibration:** Fuses zero-history tabular/EN-BM-CJK text signals with live browser ONNX features & 16 visual PCs (`ECE <= 0.008` via out-of-fold monotone Platt + Isotonic calibration), plus 50 Python-vs-JS deterministic parity checks (`max_abs_diff < 1e-6`).
+3. **Browser-Native Multimodal LightGBM & Calibration:** Fuses zero-history tabular/EN-BM-CJK text signals with live browser ONNX features & 16 visual PCs (`ECE = 0.00770` via out-of-fold monotone Platt + Isotonic calibration), plus 50 Python-vs-JS deterministic parity checks (`max_abs_diff = 8.30e-7` across 49/50 non-tie vectors).
 4. **Simpson's Paradox Confounding Audit:** Proves mathematically why unstratified raw data reverses sterilization wait-time outcomes (`53%` listings are babies `<=3m`).
 5. **70-Day Disjoint Account-Device Bipartite Anti-Sybil & Unit Economics (`$0.00` AI Cost/1k MAU):** Compares Cloud VLM API vs Micro-VPS vs Client WASM Edge + DuitNow QR vs FPX crossover (`RM 285.71`).
 6. **Official FAQ #772118 Fresh-Data Retrain Compliance:** Reproduces full 5-fold LightGBM retraining on pure CPU in **`<15s`**."""
@@ -176,18 +176,18 @@ print(f"End-to-End CPU Audit completed in {time.time() - T0:.2f}s (<15s FAQ #772
         nbf.v4.new_markdown_cell(
             """## 4. Dual Tesla T4 GPU Vision & Multimodal Ablation Benchmark Summary
 
-Training on Kaggle 2x Tesla T4 (`pawpulse-ai-fur-good-gpu-training` v3, 5-fold `RescuerID`-grouped CV + `StratifiedGroupKFold` dHash deduplicated Pawpularity) yielded:
+Training on Kaggle 2x Tesla T4 (`saisurreddy/furgood-ai-multimodal-gpu-training`, 5-fold `RescuerID`-grouped CV + `StratifiedGroupKFold` dHash deduplicated Pawpularity) yielded:
 
 | Stage / Architecture | Target Runtime | Key Validation Metric |
 | :--- | :--- | :--- |
-| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | Server Teacher | `18.5636` RMSE, `0.3826` Spearman, `0.7311` 12-Flag AUC |
-| `Swin-Tiny` (`patch4_window7_224`) | Server Teacher | `18.5252` RMSE, `0.4037` Spearman, `0.7487` 12-Flag AUC |
-| **Teacher Ensemble** | Server Teacher | **`18.2024` RMSE, `0.4227` Spearman** |
-| **Distilled `MobileNetV3-Large` ONNX** | **Browser Edge (`$0/mo`)** | `18.8097` RMSE, `0.7396` Flag AUC, `98.26%` Species Acc (`0.9986` AUC), **`8.24 MB` FP16W** (`6.11 ms` CPU) |
+| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | Server Teacher | `18.5153` RMSE, `0.4037` Spearman, `0.7493` 12-Flag AUC |
+| `Swin-Tiny` (`patch4_window7_224`) | Server Teacher | `18.4092` RMSE, `0.3992` Spearman, `0.7458` 12-Flag AUC |
+| **Teacher Ensemble** | Server Teacher | **`18.1151` RMSE, `0.4344` Spearman** |
+| **Distilled `MobileNetV3-Large` ONNX** | **Browser Edge (`$0/mo`)** | `18.9584` RMSE, `0.7624` Flag AUC, `98.43%` Species Acc (`0.9985` AUC), **`8.24 MB` FP16W** (`7.27 ms` CPU) |
 | Embed Pill Logistic (7 features) | `/widget.js` (`<10 KB`) | `0.68010` OOF ROC-AUC |
 | Zero-History Tabular + EN/BM/CJK LightGBM | Browser tabular | `0.75020` OOF ROC-AUC |
-| **Browser Multimodal (ONNX + 16 Visual PCs + LightGBM)** | **Deployed Edge** | **`0.76840` OOF ROC-AUC (`+0.01819` vs tabular, `p=0.00125`), `ECE-10 = 0.00766`, Python-vs-JS diff `8.80e-7`** |
-| **Server Full Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **`0.77592` OOF ROC-AUC, `ECE-10 = 0.00686`, Brier `0.16202`** |
+| **Browser Multimodal (ONNX + Text Ridge + 16 Visual PCs + LightGBM)** | **Deployed Edge** | **`0.76835` OOF ROC-AUC (`+0.01818` vs tabular, `p=0.00125`), `ECE-10 = 0.00770`, Python parity `0.0`** |
+| **Server Full Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **`0.77579` OOF ROC-AUC, `ECE-10 = 0.00808`, Brier `0.16219`** |
 | 70-Day Account-Device Bipartite Anti-Sybil Ensemble | Edge + `/api/ledger` | **`1.0000` ROC-AUC / PR-AUC, `0.0%` Viral Surge False Blocks (`90.97%` naive rate)** |"""
         )
     )

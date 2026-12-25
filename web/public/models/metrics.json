@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-24T19:23:42Z",
+  "generatedAt": "2026-12-25T04:45:16Z",
   "hardware": "Kaggle Tesla T4 (x2)",
-  "runtimeSec": 3329.6,
+  "runtimeSec": 3646.9,
   "dataSummary": {
     "adoptionTrainRows": 14993,
     "adoptionTestRows": 3972,
@@ -15,32 +15,32 @@
   },
   "visionBenchmarks": {
     "convnextTiny5F": {
-      "rmse": 18.5636,
-      "spearman": 0.3826,
-      "flagsAuc": 0.7311
+      "rmse": 18.5153,
+      "spearman": 0.4037,
+      "flagsAuc": 0.7493
     },
     "swinTiny5F": {
-      "rmse": 18.5252,
-      "spearman": 0.4037,
-      "flagsAuc": 0.7487
+      "rmse": 18.4092,
+      "spearman": 0.3992,
+      "flagsAuc": 0.7458
     },
     "teacherEnsemble5F": {
-      "rmse": 18.2024,
-      "spearman": 0.4227
+      "rmse": 18.1151,
+      "spearman": 0.4344
     },
     "distilledMobileNetV3Large": {
-      "rmse": 18.8097,
-      "spearman": 0.352,
-      "flagsAuc": 0.7396
+      "rmse": 18.9584,
+      "spearman": 0.3361,
+      "flagsAuc": 0.7624
     },
     "onnxStudentExport": {
       "backbone": "mobilenetv3_large_100 (Apache 2.0, Knowledge-Distilled)",
       "fp32_size_mb": 16.4,
       "fp16w_size_mb": 8.24,
-      "holdout_fold4_species_acc": 0.9826,
-      "holdout_fold4_species_auc": 0.9986,
-      "ort_cpu_ms_per_image": 6.11,
-      "ort_vs_pytorch_max_abs_diff": 0.05756
+      "holdout_fold4_species_acc": 0.9843,
+      "holdout_fold4_species_auc": 0.9985,
+      "ort_cpu_ms_per_image": 7.27,
+      "ort_vs_pytorch_max_abs_diff": 0.04815
     }
   },
   "adoptionAblationLadder": [
@@ -66,108 +66,108 @@
       "brier": null
     },
     {
-      "rung": "4. Browser Multimodal (ONNX + 16-d Visual PCs + LightGBM)",
+      "rung": "4. Browser Multimodal (ONNX + Text Ridge + 16 Visual PCs + LightGBM)",
       "deployment": "Deployed $0/mo WASM+JS",
-      "oofAuc": 0.7684,
-      "ece10": 0.00766,
-      "brier": 0.16386
+      "oofAuc": 0.76835,
+      "ece10": 0.0077,
+      "brier": 0.16412
     },
     {
       "rung": "5. Server Full Stack (ConvNeXt/Swin + GCP JSON + CatBoost GPU + LGB + XGB)",
       "deployment": "Server / Cloud Batch",
-      "oofAuc": 0.77592,
-      "ece10": 0.00686,
-      "brier": 0.16202
+      "oofAuc": 0.77579,
+      "ece10": 0.00808,
+      "brier": 0.16219
     }
   ],
   "bootstrapTests": {
     "browserMultimodalVsTabular": {
-      "deltaMean": 0.01819,
-      "ci95Low": 0.01148,
-      "ci95High": 0.02476,
+      "deltaMean": 0.01818,
+      "ci95Low": 0.01074,
+      "ci95High": 0.026,
       "pOneSided": 0.00125
     },
     "serverStackVsTabular": {
-      "deltaMean": 0.02562,
-      "ci95Low": 0.0171,
-      "ci95High": 0.0346,
+      "deltaMean": 0.02551,
+      "ci95Low": 0.01707,
+      "ci95High": 0.03471,
       "pOneSided": 0.00125
     }
   },
-  "faq772118CpuRetrainSec": 1.27,
+  "faq772118CpuRetrainSec": 1.16,
   "treeParityMaxAbsDiff": 0.0,
   "topFeatureImportances": [
     {
+      "feature": "text_ridge_logit",
+      "gain": 28128.9
+    },
+    {
+      "feature": "breed1_prior_ls",
+      "gain": 7291.1
+    },
+    {
       "feature": "age_months",
-      "gain": 10190.9
+      "gain": 7168.1
     },
     {
       "feature": "vision_pawpularity",
-      "gain": 9017.9
+      "gain": 6047.7
     },
     {
       "feature": "photo_per_pet_log1p",
-      "gain": 4871.9
+      "gain": 3988.6
     },
     {
       "feature": "age_log1p",
-      "gain": 2956.7
-    },
-    {
-      "feature": "is_mixed_breed",
-      "gain": 2586.6
-    },
-    {
-      "feature": "desc_upper_ratio",
-      "gain": 2402.1
-    },
-    {
-      "feature": "state_prior_ls",
-      "gain": 2224.6
-    },
-    {
-      "feature": "has_secondary_breed",
-      "gain": 2150.7
-    },
-    {
-      "feature": "vet_deficit_log1p",
-      "gain": 1850.4
-    },
-    {
-      "feature": "vision_dog_prob",
-      "gain": 1796.2
-    },
-    {
-      "feature": "vis_pc_0",
-      "gain": 1769.9
+      "gain": 2554.8
     },
     {
       "feature": "vision_flag_3",
-      "gain": 1537.6
+      "gain": 2001.1
     },
     {
-      "feature": "desc_chars_log1p",
-      "gain": 1410.6
+      "feature": "vet_deficit_log1p",
+      "gain": 1689.1
     },
     {
-      "feature": "vision_flag_2",
-      "gain": 1383.9
+      "feature": "desc_upper_ratio",
+      "gain": 1660.3
     },
     {
-      "feature": "vision_flag_11",
-      "gain": 1351.8
+      "feature": "state_prior_ls",
+      "gain": 1424.3
     },
     {
-      "feature": "vet_unsure_cnt",
-      "gain": 970.8
+      "feature": "vis_pc_3",
+      "gain": 1314.0
+    },
+    {
+      "feature": "vis_pc_0",
+      "gain": 1105.7
+    },
+    {
+      "feature": "vision_flag_10",
+      "gain": 894.4
     },
     {
       "feature": "quantity_log1p",
-      "gain": 845.8
+      "gain": 892.4
     },
     {
-      "feature": "vis_pc_2",
-      "gain": 844.7
+      "feature": "vision_flag_11",
+      "gain": 819.0
+    },
+    {
+      "feature": "vision_flag_2",
+      "gain": 781.8
+    },
+    {
+      "feature": "fee_log1p",
+      "gain": 778.1
+    },
+    {
+      "feature": "canvas_focus_ratio",
+      "gain": 695.8
     }
   ],
   "subgroupParity": [
@@ -175,127 +175,161 @@
       "cohort": "Dogs",
       "n": 8132,
       "empiricalLongStayPct": 29.7,
-      "predictedLongStayPct": 29.2,
-      "calibrationGapPct": 0.5,
-      "auc": 0.7742
+      "predictedLongStayPct": 28.8,
+      "calibrationGapPct": 0.91,
+      "auc": 0.7733
     },
     {
       "cohort": "Cats",
       "n": 6861,
       "empiricalLongStayPct": 26.0,
-      "predictedLongStayPct": 25.9,
-      "calibrationGapPct": 0.04,
-      "auc": 0.7591
+      "predictedLongStayPct": 25.6,
+      "calibrationGapPct": 0.36,
+      "auc": 0.7604
     },
     {
       "cohort": "Dark Coat",
       "n": 4315,
       "empiricalLongStayPct": 29.1,
-      "predictedLongStayPct": 28.6,
-      "calibrationGapPct": 0.53,
-      "auc": 0.7475
+      "predictedLongStayPct": 28.4,
+      "calibrationGapPct": 0.73,
+      "auc": 0.7451
     },
     {
       "cohort": "Light / Cream / Tricolor",
       "n": 7566,
       "empiricalLongStayPct": 27.9,
-      "predictedLongStayPct": 27.9,
-      "calibrationGapPct": 0.03,
-      "auc": 0.7786
+      "predictedLongStayPct": 27.3,
+      "calibrationGapPct": 0.57,
+      "auc": 0.7803
     },
     {
       "cohort": "Klang Valley (KL + Selangor)",
       "n": 12559,
       "empiricalLongStayPct": 26.6,
-      "predictedLongStayPct": 26.7,
-      "calibrationGapPct": 0.03,
-      "auc": 0.7669
+      "predictedLongStayPct": 26.3,
+      "calibrationGapPct": 0.31,
+      "auc": 0.7659
     },
     {
       "cohort": "Regional States Outside KL/Selangor",
       "n": 2434,
       "empiricalLongStayPct": 35.0,
-      "predictedLongStayPct": 33.1,
-      "calibrationGapPct": 1.93,
-      "auc": 0.7634
+      "predictedLongStayPct": 32.6,
+      "calibrationGapPct": 2.49,
+      "auc": 0.7679
     },
     {
       "cohort": "Zero-Photo Listings (PhotoAmt=0)",
       "n": 341,
       "empiricalLongStayPct": 62.5,
-      "predictedLongStayPct": 61.3,
-      "calibrationGapPct": 1.19,
-      "auc": 0.6878
+      "predictedLongStayPct": 61.7,
+      "calibrationGapPct": 0.76,
+      "auc": 0.7065
     },
     {
       "cohort": "Seniors (>=60 months)",
       "n": 591,
       "empiricalLongStayPct": 31.0,
-      "predictedLongStayPct": 30.9,
-      "calibrationGapPct": 0.11,
-      "auc": 0.7391
+      "predictedLongStayPct": 30.0,
+      "calibrationGapPct": 0.92,
+      "auc": 0.7453
+    }
+  ],
+  "errorAnalysisAudit": [
+    {
+      "cohort": "Large Litters (Quantity >= 4)",
+      "n": 1280,
+      "meanAbsError": 0.3849,
+      "falseAlarmPct": 7.8,
+      "missedRiskPct": 12.0,
+      "diagnosis": "Multi-pet litter outcomes bifurcate when split off-platform."
+    },
+    {
+      "cohort": "Urgent Off-Platform WhatsApp Calls",
+      "n": 2244,
+      "meanAbsError": 0.254,
+      "falseAlarmPct": 1.9,
+      "missedRiskPct": 11.7,
+      "diagnosis": "High urgency tone correlates with fast offline rescues despite risk cues."
+    },
+    {
+      "cohort": "Missing Photos (PhotoAmt = 0)",
+      "n": 341,
+      "meanAbsError": 0.4313,
+      "falseAlarmPct": 27.3,
+      "missedRiskPct": 0.0,
+      "diagnosis": "Absence of ONNX vision signals increases uncertainty variance."
+    },
+    {
+      "cohort": "Unsure Vaccination/Sterilization (=3)",
+      "n": 2586,
+      "meanAbsError": 0.3651,
+      "falseAlarmPct": 7.8,
+      "missedRiskPct": 8.5,
+      "diagnosis": "Missing intake clinic history shifts variance to metadata priors."
     }
   ],
   "calibrationBins": [
     {
       "bin": "0-10%",
-      "n": 2724,
-      "meanPredicted": 0.0689,
-      "empiricalRate": 0.0609
+      "n": 2891,
+      "meanPredicted": 0.0632,
+      "empiricalRate": 0.064
     },
     {
       "bin": "10-20%",
-      "n": 4073,
-      "meanPredicted": 0.1453,
-      "empiricalRate": 0.1483
+      "n": 3911,
+      "meanPredicted": 0.1459,
+      "empiricalRate": 0.1493
     },
     {
       "bin": "20-30%",
-      "n": 2611,
-      "meanPredicted": 0.2491,
-      "empiricalRate": 0.252
+      "n": 2691,
+      "meanPredicted": 0.2435,
+      "empiricalRate": 0.2534
     },
     {
       "bin": "30-40%",
-      "n": 1968,
-      "meanPredicted": 0.3518,
-      "empiricalRate": 0.3659
+      "n": 1579,
+      "meanPredicted": 0.3419,
+      "empiricalRate": 0.3686
     },
     {
       "bin": "40-50%",
-      "n": 1343,
-      "meanPredicted": 0.4579,
-      "empiricalRate": 0.4527
+      "n": 1432,
+      "meanPredicted": 0.4408,
+      "empiricalRate": 0.4378
     },
     {
       "bin": "50-60%",
-      "n": 1062,
-      "meanPredicted": 0.5474,
-      "empiricalRate": 0.5687
+      "n": 1274,
+      "meanPredicted": 0.5363,
+      "empiricalRate": 0.5432
     },
     {
       "bin": "60-70%",
-      "n": 756,
-      "meanPredicted": 0.6508,
-      "empiricalRate": 0.6627
+      "n": 688,
+      "meanPredicted": 0.6404,
+      "empiricalRate": 0.6483
     },
     {
       "bin": "70-80%",
-      "n": 394,
-      "meanPredicted": 0.7358,
-      "empiricalRate": 0.7284
+      "n": 470,
+      "meanPredicted": 0.7339,
+      "empiricalRate": 0.7447
     },
     {
       "bin": "80-90%",
-      "n": 49,
-      "meanPredicted": 0.8368,
-      "empiricalRate": 0.7755
+      "n": 41,
+      "meanPredicted": 0.836,
+      "empiricalRate": 0.9268
     },
     {
       "bin": "90-100%",
-      "n": 13,
-      "meanPredicted": 0.9322,
-      "empiricalRate": 0.8462
+      "n": 16,
+      "meanPredicted": 0.9361,
+      "empiricalRate": 0.6875
     }
   ],
   "confoundingAudit": [
@@ -308,7 +342,7 @@
       "nNo": 10077
     },
     {
-      "stratum": "0-3 Months (Puppies / Kittens - 53% of data)",
+      "stratum": "0\u20133 Months (Puppies / Kittens \u2014 53% of data)",
       "nTotal": 7952,
       "sterilizedYesRate": 32.3,
       "sterilizedNoRate": 16.0,
@@ -316,7 +350,7 @@
       "nNo": 6919
     },
     {
-      "stratum": "4-11 Months (Juveniles)",
+      "stratum": "4\u201311 Months (Juveniles)",
       "nTotal": 3292,
       "sterilizedYesRate": 39.8,
       "sterilizedNoRate": 32.9,
@@ -324,7 +358,7 @@
       "nNo": 2002
     },
     {
-      "stratum": "12-35 Months (Young Adults)",
+      "stratum": "12\u201335 Months (Young Adults)",
       "nTotal": 2374,
       "sterilizedYesRate": 46.3,
       "sterilizedNoRate": 36.7,

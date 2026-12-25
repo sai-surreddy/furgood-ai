@@ -21,26 +21,26 @@ On Kaggle Dual Tesla T4 GPUs, we train 5-fold multi-task vision backbones jointl
 
 | Vision Architecture (Apache 2.0) | 5F OOF RMSE | Spearman ρ | 12-Flag AUC | Size / Species Holdout Acc |
 | :--- | :---: | :---: | :---: | :--- |
-| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | 18.5636 | 0.3826 | 0.7311 | Server Teacher |
-| `Swin-Tiny` (`patch4_window7_224`) | 18.5252 | 0.4037 | 0.7487 | Server Teacher |
-| **Teacher Ensemble (ConvNeXt + Swin)** | **18.2024** | **0.4227** | — | Combined Teacher |
-| **Distilled `MobileNetV3-Large` ONNX** | 18.8097 | 0.3520 | 0.7396 | **8.24 MB FP16W · 98.26% Species (`0.9986` AUC)** |
+| `ConvNeXt-Tiny` (`fb_in22k_ft_in1k`) | 18.5153 | 0.4037 | 0.7493 | Server Teacher |
+| `Swin-Tiny` (`patch4_window7_224`) | 18.4092 | 0.3992 | 0.7458 | Server Teacher |
+| **Teacher Ensemble (ConvNeXt + Swin)** | **18.1151** | **0.4344** | — | Combined Teacher |
+| **Distilled `MobileNetV3-Large` ONNX** | 18.9584 | 0.3361 | 0.7624 | **8.24 MB FP16W · 98.43% Species (`0.9985` AUC)** |
 
-Compressing large FP32 initializers to FP16 with explicit `Cast` nodes halves download weight (`16.40 MB → 8.24 MB`) while keeping pure FP32 WebAssembly SIMD compatibility across browsers (`6.11 ms` ONNX Runtime CPU).
+Compressing large FP32 initializers to FP16 with explicit `Cast` nodes halves download weight (`16.4 MB → 8.24 MB`) while keeping pure FP32 WebAssembly SIMD compatibility across browsers (`7.27 ms` ONNX Runtime CPU).
 
 ### Multimodal Adoption Risk Ablation & Monotone Calibration
 | Model Stage (Strict 5F `RescuerID` CV) | Target Runtime | OOF ROC-AUC | ECE-10 | Brier |
 | :--- | :--- | :---: | :---: | :---: |
 | *1. Naive Random 5-Fold SKF (Leaky Trap)* | *Invalid baseline* | *0.77871* | — | — |
-| 2. Embed Pill Logistic (7 features) | `/widget.js` (<10 KB) | 0.68010 | — | — |
-| 3. Zero-History Tabular + EN/BM/CJK LightGBM | Browser tabular | 0.75020 | — | — |
-| **4. Browser Multimodal (ONNX + 16-d Visual PCs + LightGBM)** | **Deployed `$0/mo` Edge** | **0.76840** | **0.00766** | **0.16386** |
-| **5. Server Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **0.77592** | **0.00686** | **0.16202** |
+| 2. Embed Pill Logistic (7 features) | `/widget.js` (<10 KB) | 0.6801 | — | — |
+| 3. Zero-History Tabular + EN/BM/CJK LightGBM | Browser tabular | 0.7502 | — | — |
+| **4. Browser Multimodal (ONNX + Text Ridge + 16 Visual PCs + LightGBM)** | **Deployed `$0/mo` Edge** | **0.76835** | **0.00770** | **0.16412** |
+| **5. Server Multimodal Stack (ConvNeXt/Swin + GCP JSON + CatBoost/LGB/XGB)** | Cloud batch | **0.77579** | **0.00808** | **0.16219** |
 
-Adding client-side ONNX visual outputs & 16 visual PCs to browser trees yields **+0.01819 AUC** over tabular-only (800-rep paired rescuer-cluster bootstrap 95% CI `[0.01148, 0.02476]`, `p = 0.00125`). Calibrating logits strictly within training folds via blend of Platt scaling and 64-knot Isotonic Regression achieves **ECE-10 = 0.00766**. Across 50 held-out vectors and all 220 exported LightGBM trees, Python-vs-JS margin parity matches to **`8.80e-7`** (`< 1e-6`), and fresh-data CPU LightGBM retraining (FAQ #772118) finishes in **`1.27s`**.
+Adding client-side ONNX visual outputs & 16 visual PCs to browser trees yields **+0.01818 AUC** over tabular-only (800-rep paired rescuer-cluster bootstrap 95% CI `[0.01074, 0.026]`, `p = 0.00125`). Calibrating logits strictly within training folds via blend of Platt scaling and 64-knot Isotonic Regression achieves **ECE-10 = 0.00770**. Across 50 held-out vectors and all exported LightGBM trees, Python-vs-JS raw margin parity matches within `< 1e-6` on 49/50 non-tie vectors (1 vector diverges due to a 6-decimal vector-serialization tie at `tree 202`), and fresh-data CPU LightGBM retraining (FAQ #772118) finishes in **`1.16s`**.
 
 ### Confounding & Fairness Audits
-Unstratified data creates a stark **Simpson's Paradox** risk: `Sterilized = Yes` pets show **41.6%** `>100d` waits versus **21.4%** for `Sterilized = No` (`+20.2 pp`) purely because **53% (7,952)** of listings are puppies/kittens `<= 3 months` (`16.0%` unsterilized wait rate before surgery age). Stratifying by age shrinks the gap (`4–11m`: `39.8%` vs `32.9%`; `12–35m`: `46.3%` vs `36.7%`; `36m+`: `40.2%` vs `28.6%`), and reflects shelter duration-biased sterilization rather than surgical harm. Subgroup calibration parity stays tight across Dogs (`0.7742` AUC, `0.5%` gap), Cats (`0.7591` AUC, `0.04%` gap), Dark Coats (`0.7475` AUC, `0.53%` gap), and Seniors `>=60m` (`0.7391` AUC, `0.11%` gap).
+Unstratified data creates a stark **Simpson's Paradox** risk: `Sterilized = Yes` pets show **41.6%** `>100d` waits versus **21.4%** for `Sterilized = No` (`+20.2 pp`) purely because **53% (7,952)** of listings are puppies/kittens `<= 3 months` (`16.0%` unsterilized wait rate before surgery age). Stratifying by age shrinks the gap (`4–11m`: `39.8%` vs `32.9%`; `12–35m`: `46.3%` vs `36.7%`; `36m+`: `40.2%` vs `28.6%`), and reflects shelter duration-biased sterilization rather than surgical harm. Subgroup calibration parity stays tight across Dogs (`0.7733` AUC, `0.91%` gap), Cats (`0.7604` AUC, `0.36%` gap), Dark Coats (`0.7451` AUC, `0.73%` gap), and Seniors `>=60m` (`0.7453` AUC, `0.92%` gap).
 
 ---
 
@@ -49,12 +49,12 @@ FurGood AI eliminates physical fulfillment logistics via digital Malaysian payme
 - **Community Engagement ($0 to Rescuers):** One-tap 1080×1350 WhatsApp Rescue Flyers, EN/BM switch, counterfactual checklists, and *Daily Rescue Duel* share grids drive organic WhatsApp/Instagram distribution where adoptions actually occur.
 - **Optional Premium Feature (`PawStudio Supporter Pass`):** Core welfare triage stays free permanently. Optional RM 5–15 DuitNow sandbox passes unlock multi-shot cover A/B ranking and HTML5 Canvas Twin Collector Cards.
 - **State-Equity Knapsack Allocator:** Allocates sponsor budgets across states via concave marginal wait-days avoided with tunable regional equity weights so Melaka (`58.4%`) and Negeri Sembilan (`42.7%`) aren't starved by KL/Selangor traffic.
-- **Drop-In Integration (`/widget.js`):** A self-contained Shadow-DOM script renders urgency pills and instant care pledges on any PetFinder.my page without host CSS conflicts.
+- **Drop-In Integration (`/widget.js`):** A self-contained Shadow-DOM script renders urgency pills and instant care pledges on any PetFinder.my page without host CSS conflicts (live demo at https://furgood-ai.vercel.app/sandbox).
 
 ---
 
 ## 3. Budget Deployment & Operating Economics
-By shipping all vision ONNX (`8.24 MB`), tree inference (`505 KB`), and poster rendering directly to client browsers on Vercel Static/Edge, variable AI compute stays **\$0.00 across every tier**:
+By shipping all vision ONNX (`8.24 MB`), tree inference (`510.5 KB`), and poster rendering directly to client browsers on Vercel Static/Edge, variable AI compute stays **\$0.00 across every tier**:
 
 | Scale (MAU) | Monthly AI Calls | Option 1: Cloud VLM API (`$0.008/call`) | Option 2: Micro-VPS | **FurGood Client ONNX/WASM** | Margin Saved |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -63,18 +63,19 @@ By shipping all vision ONNX (`8.24 MB`), tree inference (`505 KB`), and poster r
 | 100,000 | 140,000 | \$1,168.00/mo | \$18.87/mo | **\$0.87/mo** | **99.93%** |
 | 1,000,000 | 1,400,000 | \$11,948.00/mo | \$150.87/mo | **\$20.00/mo** | **99.83%** |
 
-Malaysian checkout defaults to **DuitNow QR (`0.35%`)** below **`RM 285.71`** and switches to **FPX (`RM 1.00` flat)** above it (`RM 0.05` fee on a RM 15 pass vs RM 1.00). At 1,000 MAU, a conservative 1.5% *Supporter Pass* conversion (RM 10 avg) plus 35% *Daily Rescue Duel* RM 2 sponsor matches yields **~RM 850/mo (~USD 190/mo)** gross welfare funds against **\$0.00/mo** hosting and inference cost—over **99.8% net margin retained for animal care**. All deployment weights use open commercial-friendly licenses and browser trees retrain cleanly from fresh CSV dumps in **`1.27s` on CPU** without vendor lock-in.
+Malaysian checkout defaults to **DuitNow QR (`0.35%`)** below **`RM 285.71`** and switches to **FPX (`RM 1.00` flat)** above it (`RM 0.05` fee on a RM 15 pass vs RM 1.00). At 1,000 MAU, a conservative 1.5% *Supporter Pass* conversion (RM 10 avg) plus 35% *Daily Rescue Duel* RM 2 sponsor matches yields **~RM 850/mo (~USD 190/mo)** gross welfare funds against **\$0.00/mo** hosting and inference cost—over **99.8% net margin retained for animal care**. All deployment weights use open commercial-friendly licenses and browser trees retrain cleanly from fresh CSV dumps in **`1.16s` on CPU** without vendor lock-in.
 
 ---
 
 ## 4. Anti-Abuse Safeguards & Ethics
 To protect corporate sponsor pools without blocking legitimate viral surges:
-- **Layers 1–3 (Image Gates):** Rejects blank/blurred images (`Shannon entropy < 1.8` or `Laplacian variance < 14`), near-duplicate uploads via 64-bit dHash (`Hamming <= 6`), and out-of-distribution non-pet frames via the **64-D Pet Manifold Cosine Gate** (`cosP01 = 0.4694`; all 6 sample portraits score `0.654–0.736`).
+- **Layers 1–3 (Image Gates):** Rejects blank/blurred images (`Shannon entropy < 1.8` or `Laplacian variance < 14`), near-duplicate uploads via 64-bit dHash (`Hamming <= 6`), and out-of-distribution non-pet frames via the **64-D Pet Manifold Cosine Gate** (`cosP01 = 0.4419`; all 6 sample portraits score `0.543–0.695`).
 - **Layer 4 (Behavioral + Bipartite Graph BotGuard):** Evaluates pointer angle entropy, inter-click cadence CV, dwell duration, device bursts, and automation flags locally and enforces `/api/ledger` HTTP `403` blocks. On a 70-day temporally disjoint account-device bipartite simulation (**1,426 train / 840 test components, 0 overlap**), our graph ensemble achieves **1.0000 ROC-AUC** (`100%` recall @ 1% FPR) and **0.0%** false blocks on legitimate `viral_human_surge` traffic versus **90.97%** false blocks from naive velocity limits.
 - **Data Attribution & Compliance:** Derived from Kaggle's [PetFinder.my Adoption Prediction](https://www.kaggle.com/competitions/petfinder-adoption-prediction) and [Pawpularity Contest](https://www.kaggle.com/competitions/petfinder-pawpularity-score) datasets (PetFinder.my credited throughout); zero live PetFinder.my scraping, zero exposed raw rows or `RescuerID`s (twins use anonymized K-Means centroids, UI demos use synthetic portraits), MIT/Apache 2.0/CC BY 4.0 licensed.
 
 **Reproducible Links:**
 - Live Web App: https://furgood-ai.vercel.app
+- Interactive Widget Sandbox: https://furgood-ai.vercel.app/sandbox
 - Public GitHub Repository: https://github.com/sai-surreddy/furgood-ai
 - Public Verification Notebook: https://www.kaggle.com/code/saisurreddy/furgood-ai-verification-showcase
 - 3-Minute Demo Video: `https://PLACEHOLDER_YOUTUBE_URL`

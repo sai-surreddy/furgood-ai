@@ -4,8 +4,9 @@
 
 **FurGood AI** is an edge-native, zero-inference-cost multimodal animal welfare & fundraising studio built for Malaysian shelters and everyday solo rescuers (`PetFinder.my - AI Fur Good`).
 
-- **Live Web App (Vercel):** https://furgood-ai.vercel.app
+- **Live Web App (Vercel):** https://furgood-ai.vercel.app (Simulated PetFinder Directory: https://furgood-ai.vercel.app/sandbox)
 - **Public Verification Notebook (Kaggle):** https://www.kaggle.com/code/saisurreddy/furgood-ai-verification-showcase
+- **Public GPU Training Notebook (Kaggle):** https://www.kaggle.com/code/saisurreddy/furgood-ai-multimodal-gpu-training
 - **Public Source Repository:** https://github.com/sai-surreddy/furgood-ai
 - **Attribution & Licenses:** Derived from PetFinder.my Kaggle datasets (Adoption Prediction & Pawpularity Contest; raw rows excluded). Software: MIT; Backbones: Apache 2.0; Exported Models & Docs: CC BY 4.0.
 

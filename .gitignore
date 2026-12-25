@@ -4,6 +4,7 @@
 /.tools/
 /.vercel/
 /data/
+/artifacts/kaggle_run_v*/
 node_modules/
 .next/
 artifacts/kaggle_run/_tmp*
